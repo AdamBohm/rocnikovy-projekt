@@ -1,51 +1,70 @@
-# Ročníkový projekt IT4 2026/27
+# RaceBox – Automobilová telemetrie na ESP32-S3
 
-## RaceBox / IoT Performance Meter
-**Návrh a realizace autonomní telemetrické jednotky pro měření dynamiky vozidla**
+Přenosný telemetrický systém postavený na mikrokontroléru **ESP32-S3**, který měří zrychlení vozidla, monitoruje přetížení (G-force), zaznamenává projetou trasu na MicroSD kartu a zobrazuje ji na interaktivní mapě (Mapy.com / Leaflet.js) s barevným rozlišením podle intenzity manévrů.
+
+<!-- TODO: Doplň vlastní fotky a screenshoty do složky docs/ nebo img/ -->
+<!-- ![Hardware v 3D krabičce](img/hardware.jpg) -->
+<!-- ![Mapa trasy na Mapy.com](img/mapa.jpg) -->
+
+## Hlavní funkce
+
+- **Paralelní měření zrychlení a sprintů:** Automaticky měří `0–100 km/h`, `60–100 km/h`, `80–120 km/h`, `100–200 km/h`, `0–200 km/h`, `1/8 míle` a `1/4 míle` (včetně cílové rychlosti *trap speed*).
+- **Lineární interpolace 1Hz GPS:** Přepočítává přesný okamžik překročení cílové rychlosti či vzdálenosti mezi dvěma vzorky modulu NEO-6M.
+- **25Hz G-meter s filtrací otřesů:** Měří podélné a příčné přetížení pomocí MPU-6050 s hardwarovým 10Hz filtrem a exponenciálním vyhlazením proti falešným špičkám z nerovností vozovky.
+- **Autonomní ovládání bez mobilu:** 0,96" OLED displej (SSD1306) se 3 obrazovkami (Jízda, Info s IP adresou, rolovací „filmové titulky“ s kompletními výsledky) a 3 fyzická tlačítka s podporou krátkého i dlouhého stisku.
+- **Záznam na MicroSD kartu (CSV):**
+  - Trasy (`/jizda_001.csv`, `/jizda_002.csv`, …) s 1Hz GPS polohou, rychlostí a sekundovým maximem přetížení.
+  - Výsledky sprintů (`/vysledky.csv`) formátované pro český Excel (oddělovač `;`, desetinná čárka `,`).
+- **Webové rozhraní a interaktivní mapa (`/map`):** Duální Wi-Fi režim (`WIFI_AP_STA`) poskytuje vlastní síť `RaceBox_AP` (`192.168.4.1`) i připojení k domácí Wi-Fi/hotspotu. Trasa se vykresluje barevně podle přetížení (`< 0,35 G` zeleně, `0,35–0,65 G` oranžově, `> 0,65 G` červeně) s automatickým přepnutím na offline plátno `<canvas>` bez internetu.
 
 ---
 
-### 1. Cíl práce
-Cílem práce je navrhnout, zkonstruovat a naprogramovat plně autonomní telemetrickou jednotku schopnou vysoce přesného měření dynamických parametrů vozidla (akcelerace 0–100 km/h, pružné zrychlení, brzdná dráha, boční a podélné přetížení). Součástí projektu je návrh mechanického pouzdra v CADu pro 3D tisk, nízkoúrovňový firmware řešící fúzi senzorových dat a integrovaný asynchronní webserver poskytující vizualizaci dat na připojená mobilní zařízení bez nutnosti externího serveru.
+## Hardware a zapojení (Pinout)
+
+| Komponenta | Sběrnice / Typ | Piny na ESP32-S3 | Napájení |
+| :--- | :--- | :--- | :--- |
+| **ESP32-S3 N16R8** | Řídicí jednotka | – | USB-C (5 V) |
+| **OLED 0,96" (SSD1306)** | I2C (`0x3C`, 400 kHz) | SDA = `GPIO 8`, SCL = `GPIO 9` | `3V3` |
+| **GY-521 (MPU-6050)** | I2C (`0x68`, 400 kHz) | SDA = `GPIO 8`, SCL = `GPIO 9` | `3V3` |
+| **GPS NEO-6M** | UART2 (9600 baud) | RX = `GPIO 18`, TX = `GPIO 17` | `5V` |
+| **MicroSD modul (aktivní)** | SPI (4 MHz) | CS = `10`, MOSI = `11`, SCK = `12`, MISO = `13` | `5V` |
+| **Modul 3 tlačítek** | Digitální vstup (pull-down) | Enter = `4`, Režim = `5`, REC = `6` | `3V3` |
+
+> **Poznámka k napájení 5 V:** Na vývojové desce ESP32-S3 N16R8 je nutné propájet pájecí propojku **`IN-OUT`**, aby byl na pinu `5V` dostupný výstup 5 V z USB-C portu pro aktivní MicroSD čtečku a GPS modul.
+
+### Ovládání fyzickými tlačítky
+
+| Tlačítko | Pin | Krátký stisk | Dlouhý stisk (1,2 s) |
+| :--- | :--- | :--- | :--- |
+| **Levé (Enter)** | `GPIO 4` | Zavření titulků / reset měření / zobrazení posledních výsledků | Kalibrace (vynulování) G-senzoru |
+| **Prostřední (Režim)** | `GPIO 5` | Přepnutí disciplíny (`0-100`, `0-200`, `1/8 mi`, `1/4 mi`, `Pruzne`) | Přepnutí na Info obrazovku (IP, satelity, G) |
+| **Pravé (REC)** | `GPIO 6` | Start / Stop záznamu trasy na MicroSD kartu | – |
 
 ---
 
-### 2. Bezpečnostní analýza a vztah k vozidlu (Zero-Risk architektura)
-Zařízení je navrženo jako zcela autonomní a galvanicky oddělené od řídicích systémů vozidla:
-* **Nenapojuje se na sběrnici vozu (OBD-II, CAN-bus):** Fyzicky nemůže dojít k zahlcení sběrnice, zápisu chybových kódů ani poškození řídicích jednotek (ECU).
-* **Nezávislé napájení:** Jednotka je napájena ze standardní 12V autozásuvky přes USB/DC-DC adaptér nebo z powerbanky.
-* Riziko poškození elektroinstalace vozu je z principu **nulové**.
+## REST API
+
+| Metoda | Endpoint | Popis |
+| :--- | :--- | :--- |
+| `GET` | `/` | Hlavní telemetrický dashboard s živým G-meterem |
+| `GET` | `/map` | Interaktivní mapa jízd (Mapy.com / Leaflet.js + offline plátno) |
+| `GET` | `/api/telemetry` | Aktuální telemetrie, stav SD a poslední výsledky (JSON) |
+| `POST` | `/api/calibrate` | Kalibrace akcelerometru MPU-6050 |
+| `POST` | `/api/reset-peak` | Vynulování maximálního zaznamenaného přetížení |
+| `POST` | `/api/record/toggle` | Spuštění nebo zastavení záznamu trasy do CSV |
+| `GET` | `/api/runs` | Seznam uložených CSV tras na SD kartě + API klíč |
+| `GET` | `/api/run?file=...` | Načtení nebo stažení (`&download=1`) konkrétní trasy |
+| `GET` | `/api/results` | Stažení souboru `/vysledky.csv` pro Excel |
+| `POST` | `/api/demo` | Vygenerování ukázkové trasy `/demo_trasa.csv` na SD kartu |
+| `POST` | `/api/delete?file=...` | Smazání vybrané trasy z SD karty |
 
 ---
 
-### 3. Technologická architektura projektu
+## Sestavení a spuštění (PlatformIO)
 
-#### A. Hardware & Senzorika
-* **ESP32-S3 (nebo ESP32 DevKit):** Výkonný dvoujádrový mikrokontrolér s integrovanou Wi-Fi, obsluhující výpočty, senzory i lokální webserver.
-* **ATGM336H GNSS modul:** Vícesystémový satelitní přijímač (GPS/BDS), konfigurovatelný až na 10 Hz. Tato frekvence v kombinaci s IMU plně postačuje pro přesnou fúzi dat a odstraňuje dlouhé zpoždění standardních (1 Hz) GPS přijímačů.
-* **MPU-6050 IMU:** 6osý inerciální senzor (akcelerometr + gyroskop) vzorkovaný na 100 Hz pro okamžitou detekci přetížení.
-* **0.96" OLED displej (SSD1306):** Lokální zobrazení rychlosti na zařízení (I2C sběrnice).
-* **MicroSD SPI modul:** Samostatná hardwarová čtečka připojená k ESP32 přes SPI pro vysokorychlostní zápis surových logů z jízd.
-
-#### B. Komunikační sběrnice a alokace pinů
-Přestože ESP32 disponuje dostatkem volných GPIO pinů (přes 20 volných pro další rozšíření), návrh využívá standardní průmyslové sdílení sběrnic pro zjednodušení kódu a hardwarové stability:
-* **I2C Sběrnice:** Společná pro MPU-6050 (adresa `0x68`) a OLED (adresa `0x3C`). Využívá 2 piny (SDA, SCL).
-* **UART Sběrnice:** Vyhrazena pro komunikaci s GPS modulem.
-* **SPI Sběrnice:** Vyhrazena pro MicroSD modul.
-
-#### C. Nízkoúrovňový firmware (C/C++) & Fyzikální výpočty
-* **Fúze dat (Dead Reckoning):** Softwarová kompenzace latence GPS pomocí 100Hz dat z akcelerometru. 
-* **G-Trigger (Eliminace zpoždění startu):** Měření nezahajuje pomalá GPS, ale hardwarové přerušení z akcelerometru při zachycení pohybu vpřed.
-* **Sub-sample interpolace:** Výpočet času na setiny sekundy interpolací bodů mezi 10 Hz vzorky rychlosti z GPS modulu.
-
-#### D. Mechanická konstrukce & 3D modelování (CAD)
-* **Návrh v CAD softwaru:** Modelování pouzdra pro umístění za čelní sklo (optimální signál).
-* **Výroba 3D tiskem:** Tisk z materiálu PETG/ASA (odolnost vůči teplotám nad 70 °C, vyloučeno PLA).
-
-#### E. Vestavěný Webserver a Frontend Vizualizace (Stand-alone řešení)
-Zařízení nevyžaduje žádný cloud, externí aplikaci ani backend na PC.
-* **ESP32 v režimu Access Point (AP):** Krabička vysílá vlastní Wi-Fi síť s dedikovanou IP adresou (např. `192.168.4.1`).
-* **Asynchronní Webserver:** Uložený v lokální flash paměti mikrokontroléru (LittleFS). Obsluhuje požadavky bez blokování ostatních procesů (FreeRTOS).
-* **Webový Dashboard (HTML/JS):** Po připojení libovolného mobilního telefonu si uživatel stáhne interaktivní stránku přímo ze zařízení.
-* **Přenos přes WebSockets:** Data z měření (časy zrychlení, okamžité přetížení G-Force, aktuální rychlost) jsou streamována z ESP32 do prohlížeče v reálném čase.
-* Pro vykreslování grafů a vizualizaci dat v prohlížeči mohou být využity standardní JS knihovny (např. Chart.js).
+1. Naklonuj repozitář a otevři složku projektu ve **VS Code** s rozšířením **PlatformIO**
+2. Zkopíruj šablonu `include/secrets.example.h` jako `include/secrets.h`
+3. V souboru `include/secrets.h` vyplň své přihlašovací údaje k Wi-Fi/hotspotu a bezplatný API klíč z [developer.mapy.com](https://developer.mapy.com).
+4. Naformátuj MicroSD kartu na souborový systém **FAT32** a vlož ji do čtečky.
+5. Přelož a nahraj firmware do ESP32-S3 (`PlatformIO: Upload`).
+6. Připoj se k Wi-Fi `RaceBox_AP` (`http://192.168.4.1`) nebo na lokální IP adresu zobrazenou na Info obrazovce OLED displeje.
