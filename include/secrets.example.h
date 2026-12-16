@@ -1,0 +1,9 @@
+#pragma once
+
+#define SECRET_AP_SSID      "RaceBox_AP"
+#define SECRET_AP_PASS      "12345678"
+
+#define SECRET_STA_SSID     "NAZEV_WIFI_NEBO_HOTSPOTU"
+#define SECRET_STA_PASS     "HESLO_K_WIFI"
+
+#define SECRET_MAPY_API_KEY "TVUJ_MAPY_COM_API_KEY"
