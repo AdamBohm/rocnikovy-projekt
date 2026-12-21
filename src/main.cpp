@@ -16,7 +16,6 @@
 // ==========================================
 // 1. KONFIGURACE WI-FI A MAPY.COM API
 // ==========================================
-
 const char *AP_SSID = SECRET_AP_SSID;
 const char *AP_PASS = SECRET_AP_PASS;
 
@@ -42,7 +41,7 @@ const int TX_PIN = 17;
 #define SD_SCK  12
 #define SD_MISO 13
 
-// 3 fyzická tlačítka (společný GND + 3x GPIO s INPUT)
+// 3 fyzická tlačítka (externí pull-down rezistory, napájení 3V3, GPIO jako INPUT)
 #define BTN_ENTER_PIN 4  // Levé: Enter / Reset / dlouhý = kalibrace G
 #define BTN_MODE_PIN  5  // Prostřední: Režim / dlouhý = Info displej
 #define BTN_REC_PIN   6  // Pravé: Start / Stop záznamu na SD
@@ -52,7 +51,7 @@ const int TX_PIN = 17;
 #define SCREEN_HEIGHT 64
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
-//Tlačítka (piny 4,5,6)
+// Logika tlačítek (externí pull-down)
 #define BTN_STISK HIGH
 #define BTN_KLID  LOW
 
@@ -101,6 +100,8 @@ bool maPevnyStart = false;
 float tStart0 = -1.0f, t60 = -1.0f, t80 = -1.0f, t100 = -1.0f;
 float ujetaVzdalenost = 0.0f;
 float aktualni_rychlost = 0.0f;
+float aktualni_vyska = 0.0f;
+bool vyskaPlatna = false;
 int pocet_satelitu = 0;
 
 // Pro lineární interpolaci 1Hz GPS
@@ -196,7 +197,7 @@ const char HTML_ROOT[] PROGMEM = R"rawliteral(
 <!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RaceBox Telemetrie</title><style>
 body{font-family:sans-serif;background:#0f1115;color:#fff;text-align:center;padding:14px;margin:0;}
-.card{background:#1a1d24;border-radius:16px;padding:20px;max-width:360px;margin:auto;box-shadow:0 8px 24px rgba(0,0,0,0.45);}
+.card{background:#1a1d24;border-radius:16px;padding:20px;max-width:360px;margin:auto;box-shadow:0 8px 24px rgba(0,0,0,.45);}
 .speed{font-size:62px;color:#00e676;font-weight:bold;line-height:1.05;}
 .time-val{font-size:28px;color:#29b6f6;font-weight:bold;}
 .box{margin:12px 0;padding:12px;background:#13151b;border-radius:10px;font-size:13px;line-height:1.6;}
@@ -258,112 +259,81 @@ button:active,a.btn:active{background:#3a4150;}
   </div>
   <div class="meta">
     <div id="sat">Satelity: 0</div>
+    <div id="alt">Výška: -- m n. m.</div>
     <div id="staIp"></div>
   </div>
 </div>
 <script>
-const canvas = document.getElementById('gmeter');
-const ctx = canvas.getContext('2d');
-const cx = canvas.width / 2, cy = canvas.height / 2, maxG = 1.5, maxR = 76;
-const stopa = [];
-let pauzaPolling = false;
-const fmt = v => (v !== null && v >= 0) ? v.toFixed(2) + 's' : '--';
-
-function nakresliGmeter(gx, gy) {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  [0.5, 1.0, 1.5].forEach(g => {
-    const r = (g / maxG) * maxR;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = (g === 1.0) ? '#3a4150' : '#232833';
-    ctx.lineWidth = (g === 1.0) ? 1.5 : 1; ctx.stroke();
+const canvas=document.getElementById('gmeter'),ctx=canvas.getContext('2d');
+const cx=canvas.width/2,cy=canvas.height/2,maxG=1.5,maxR=76,stopa=[];
+let pauzaPolling=false;
+const fmt=v=>(v!==null&&v>=0)?v.toFixed(2)+'s':'--';
+function nakresliGmeter(gx,gy){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  [0.5,1.0,1.5].forEach(g=>{
+    const r=(g/maxG)*maxR;
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.strokeStyle=(g===1.0)?'#3a4150':'#232833';ctx.lineWidth=(g===1.0)?1.5:1;ctx.stroke();
   });
-  ctx.beginPath();
-  ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
-  ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
-  ctx.strokeStyle = '#232833'; ctx.stroke();
-
-  const mag = Math.hypot(gx, gy);
-  let px = gx, py = gy;
-  if (mag > maxG) { px = (gx / mag) * maxG; py = (gy / mag) * maxG; }
-  const x = cx + (px / maxG) * maxR, y = cy - (py / maxG) * maxR;
-
-  stopa.push({x, y}); if (stopa.length > 8) stopa.shift();
-  stopa.forEach((p, i) => {
-    ctx.beginPath(); ctx.arc(p.x, p.y, 2 + (i / stopa.length) * 3, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,179,0,' + ((i + 1) / stopa.length * 0.35) + ')'; ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx-maxR,cy);ctx.lineTo(cx+maxR,cy);
+  ctx.moveTo(cx,cy-maxR);ctx.lineTo(cx,cy+maxR);ctx.strokeStyle='#232833';ctx.stroke();
+  const mag=Math.hypot(gx,gy);
+  let px=gx,py=gy;if(mag>maxG){px=(gx/mag)*maxG;py=(gy/mag)*maxG;}
+  const x=cx+(px/maxG)*maxR,y=cy-(py/maxG)*maxR;
+  stopa.push({x,y});if(stopa.length>8)stopa.shift();
+  stopa.forEach((p,i)=>{
+    ctx.beginPath();ctx.arc(p.x,p.y,2+(i/stopa.length)*3,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,179,0,'+((i+1)/stopa.length*0.35)+')';ctx.fill();
   });
-  ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2);
-  ctx.fillStyle = (mag > 0.65) ? '#ff5252' : (mag > 0.35 ? '#ffb300' : '#00e676');
-  ctx.fill();
+  ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);
+  ctx.fillStyle=(mag>0.65)?'#ff5252':(mag>0.35?'#ffb300':'#00e676');ctx.fill();
 }
-
-async function nactiData() {
-  if (pauzaPolling) { setTimeout(nactiData, 200); return; }
-  try {
-    const r = await fetch('/api/telemetry');
-    const d = await r.json();
-    document.getElementById('modeLbl').innerText = d.mode;
-    document.getElementById('spd').innerText = d.speed.toFixed(1);
-    document.getElementById('stat').innerText = d.status;
-    document.getElementById('timer').innerText = d.time.toFixed(2) + ' s';
-    document.getElementById('sat').innerText = 'Satelity: ' + d.satellites + (d.gps_fix ? ' (FIX OK)' : ' (čekám na signál)');
-    document.getElementById('gx').innerText = d.gx.toFixed(2);
-    document.getElementById('gy').innerText = d.gy.toFixed(2);
-    document.getElementById('gz').innerText = d.gz.toFixed(2);
-    document.getElementById('gt').innerText = d.gtotal.toFixed(2);
-    document.getElementById('pg').innerText = d.peak_g.toFixed(2);
-
-    document.getElementById('r0100').innerText = fmt(d.r0_100);
-    document.getElementById('r60100').innerText = fmt(d.r60_100);
-    document.getElementById('r80120').innerText = fmt(d.r80_120);
-    document.getElementById('r100200').innerText = fmt(d.r100_200);
-    document.getElementById('r0200').innerText = fmt(d.r0_200);
-    document.getElementById('r18').innerText = fmt(d.r1_8);
-    document.getElementById('r14').innerText = fmt(d.r1_4);
-    document.getElementById('rmax').innerText = d.rmax > 0 ? d.rmax.toFixed(0) + ' km/h' : '--';
-
-    const recBtn = document.getElementById('recBtn');
-    const sdEl = document.getElementById('sdStatus');
-    if (!d.sd_ok) {
-      sdEl.innerText = 'SD karta: NEPRIPOJENA';
-      recBtn.disabled = true; recBtn.innerText = 'SD nedostupná';
-    } else if (d.recording) {
-      sdEl.innerHTML = '<span style="color:#ff5252;font-weight:bold;">● NAHRÁVÁM</span> ' + d.rec_file + ' (' + d.rec_points + ' bodů)';
-      recBtn.disabled = false; recBtn.className = 'btn-stop'; recBtn.innerText = 'Zastavit záznam';
-    } else {
-      sdEl.innerText = 'SD karta: Připravena';
-      recBtn.disabled = false; recBtn.className = 'btn-rec'; recBtn.innerText = 'Start záznamu';
-    }
-    document.getElementById('staIp').innerText = d.sta_ip ? ('Wi-Fi síť: http://' + d.sta_ip + '/map') : '';
-    nakresliGmeter(d.gx, d.gy);
-  } catch (e) {}
-  setTimeout(nactiData, 120);
+async function nactiData(){
+  if(pauzaPolling){setTimeout(nactiData,200);return;}
+  try{
+    const d=await (await fetch('/api/telemetry')).json();
+    document.getElementById('modeLbl').innerText=d.mode;
+    document.getElementById('spd').innerText=d.speed.toFixed(1);
+    document.getElementById('stat').innerText=d.status;
+    document.getElementById('timer').innerText=d.time.toFixed(2)+' s';
+    document.getElementById('sat').innerText='Satelity: '+d.satellites+(d.gps_fix?' (FIX OK)':' (čekám na signál)');
+    document.getElementById('alt').innerText='Výška: '+(d.alt_ok?d.alt.toFixed(0)+' m n. m.':'-- m n. m.');
+    document.getElementById('gx').innerText=d.gx.toFixed(2);
+    document.getElementById('gy').innerText=d.gy.toFixed(2);
+    document.getElementById('gz').innerText=d.gz.toFixed(2);
+    document.getElementById('gt').innerText=d.gtotal.toFixed(2);
+    document.getElementById('pg').innerText=d.peak_g.toFixed(2);
+    document.getElementById('r0100').innerText=fmt(d.r0_100);
+    document.getElementById('r60100').innerText=fmt(d.r60_100);
+    document.getElementById('r80120').innerText=fmt(d.r80_120);
+    document.getElementById('r100200').innerText=fmt(d.r100_200);
+    document.getElementById('r0200').innerText=fmt(d.r0_200);
+    document.getElementById('r18').innerText=fmt(d.r1_8);
+    document.getElementById('r14').innerText=fmt(d.r1_4);
+    document.getElementById('rmax').innerText=d.rmax>0?d.rmax.toFixed(0)+' km/h':'--';
+    const recBtn=document.getElementById('recBtn'),sdEl=document.getElementById('sdStatus');
+    if(!d.sd_ok){sdEl.innerText='SD karta: NEPRIPOJENA';recBtn.disabled=true;recBtn.innerText='SD nedostupná';}
+    else if(d.recording){sdEl.innerHTML='<span style="color:#ff5252;font-weight:bold;">● NAHRÁVÁM</span> '+d.rec_file+' ('+d.rec_points+' bodů)';recBtn.disabled=false;recBtn.className='btn-stop';recBtn.innerText='Zastavit záznam';}
+    else{sdEl.innerText='SD karta: Připravena';recBtn.disabled=false;recBtn.className='btn-rec';recBtn.innerText='Start záznamu';}
+    document.getElementById('staIp').innerText=d.sta_ip?('Wi-Fi síť: http://'+d.sta_ip+'/map'):'';
+    nakresliGmeter(d.gx,d.gy);
+  }catch(e){}
+  setTimeout(nactiData,120);
 }
-nakresliGmeter(0, 0);
-nactiData();
-
-function kalibruj() { fetch('/api/calibrate', { method: 'POST' }); }
-function resetPeak() { fetch('/api/reset-peak', { method: 'POST' }); }
-function prepniZaznam() { fetch('/api/record/toggle', { method: 'POST' }); }
-async function stahniVysledky() {
-  pauzaPolling = true;
-  try {
-    const r = await fetch('/api/results');
-    if (!r.ok) { alert(await r.text()); return; }
-    const blob = await r.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'vysledky.csv';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  } catch (e) {
-    alert('Nepodarilo se stahnout vysledky.csv – zkontroluj pripojeni k ESP32.');
-  } finally {
-    pauzaPolling = false;
-  }
+nakresliGmeter(0,0);nactiData();
+function kalibruj(){fetch('/api/calibrate',{method:'POST'});}
+function resetPeak(){fetch('/api/reset-peak',{method:'POST'});}
+function prepniZaznam(){fetch('/api/record/toggle',{method:'POST'});}
+async function stahniVysledky(){
+  pauzaPolling=true;
+  try{
+    const r=await fetch('/api/results');
+    if(!r.ok){alert(await r.text());return;}
+    const url=URL.createObjectURL(await r.blob());
+    const a=document.createElement('a');a.href=url;a.download='vysledky.csv';
+    document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  }catch(e){alert('Nepodarilo se stahnout vysledky.csv – zkontroluj pripojeni k ESP32.');}
+  finally{pauzaPolling=false;}
 }
 </script></body></html>
 )rawliteral";
@@ -375,29 +345,39 @@ const char HTML_MAP[] PROGMEM = R"rawliteral(
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 body{font-family:sans-serif;background:#0f1115;color:#fff;margin:0;padding:12px;}
-.wrap{max-width:920px;margin:auto;}
+.wrap{max-width:960px;margin:auto;}
 .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#1a1d24;padding:12px;border-radius:12px;margin-bottom:10px;}
 select,button,a.btn{background:#262b35;color:#fff;border:1px solid #3a4150;border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;text-decoration:none;}
-select{flex:1;min-width:160px;}
+button:disabled{opacity:.55;cursor:wait;}
+select{flex:1;min-width:150px;}
 .btn-primary{background:#1565c0;border-color:#1e88e5;}
+.btn-city{background:#2e7d32;border-color:#43a047;}
 .btn-danger{background:#8e1b1b;border-color:#c62828;}
-.map-box{position:relative;height:62vh;min-height:360px;background:#13151b;border-radius:12px;overflow:hidden;border:1px solid #262b35;}
+.map-box{position:relative;height:58vh;min-height:340px;background:#13151b;border-radius:12px;overflow:hidden;border:1px solid #262b35;}
 #leafletMap{width:100%;height:100%;}
 #offlineCanvas{width:100%;height:100%;display:none;}
 .banner{font-size:12px;color:#ffb300;background:#1a1d24;padding:8px 12px;border-radius:8px;margin-bottom:10px;display:none;}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px;}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-top:10px;}
 .stat-card{background:#1a1d24;padding:10px;border-radius:10px;text-align:center;}
 .stat-lbl{font-size:11px;color:#8a909d;text-transform:uppercase;}
-.stat-val{font-size:20px;font-weight:bold;margin-top:3px;}
+.stat-val{font-size:18px;font-weight:bold;margin-top:3px;}
 .legend{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;font-size:12px;color:#ccc;margin-top:10px;}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:middle;}
-.mapy-logo{position:absolute;left:10px;bottom:10px;z-index:1000;background:rgba(255,255,255,0.88);padding:2px 6px;border-radius:4px;font-size:11px;font-weight:bold;color:#111;text-decoration:none;display:none;}
+.panel{background:#1a1d24;border-radius:12px;padding:12px;margin-top:10px;border:1px solid #262b35;}
+.panel-title{font-size:12px;color:#8a909d;text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+#altCanvas{width:100%;height:150px;display:block;background:#13151b;border-radius:8px;}
+.city-row{margin:7px 0;font-size:13px;}
+.city-head{display:flex;justify-content:space-between;margin-bottom:3px;gap:8px;}
+.city-bar-bg{height:8px;background:#13151b;border-radius:4px;overflow:hidden;}
+.city-bar{height:100%;border-radius:4px;}
+.mapy-logo{position:absolute;left:10px;bottom:10px;z-index:1000;background:rgba(255,255,255,.88);padding:2px 6px;border-radius:4px;font-size:11px;font-weight:bold;color:#111;text-decoration:none;display:none;}
 </style></head><body>
 <div class="wrap">
   <div class="top">
     <a class="btn" href="/">← Telemetrie</a>
     <select id="runSelect"></select>
     <button class="btn-primary" onclick="nactiVybranouJizdu()">Zobrazit</button>
+    <button class="btn-city" id="cityBtn" onclick="nactiHraniceObci()">Hranice obcí</button>
     <button onclick="stahniCsv()">CSV</button>
     <button onclick="vytvorDemo()">Demo trasa</button>
     <button onclick="prepniRezim()" id="modeBtn">Offline plátno</button>
@@ -415,116 +395,311 @@ select{flex:1;min-width:160px;}
     <span><i class="dot" style="background:#ff5252"></i>Ostrá zatáčka / brzdění (&gt; 0.65 G)</span>
   </div>
   <div class="stats">
+    <div class="stat-card"><div class="stat-lbl">Délka trasy</div><div id="stDist" class="stat-val" style="color:#29b6f6">--</div></div>
     <div class="stat-card"><div class="stat-lbl">Max rychlost</div><div id="stMaxSpd" class="stat-val" style="color:#00e676">--</div></div>
     <div class="stat-card"><div class="stat-lbl">Max přetížení</div><div id="stMaxG" class="stat-val" style="color:#ff5252">--</div></div>
     <div class="stat-card"><div class="stat-lbl">Ostré manévry</div><div id="stRed" class="stat-val" style="color:#ffb300">--</div></div>
-    <div class="stat-card"><div class="stat-lbl">Počet bodů</div><div id="stPts" class="stat-val" style="color:#29b6f6">--</div></div>
+    <div class="stat-card"><div class="stat-lbl">Nastoupáno</div><div id="stAsc" class="stat-val" style="color:#66bb6a">--</div></div>
+    <div class="stat-card"><div class="stat-lbl">Naklesáno</div><div id="stDesc" class="stat-val" style="color:#ef5350">--</div></div>
+    <div class="stat-card"><div class="stat-lbl">Výška min / max</div><div id="stAltMm" class="stat-val" style="color:#b39ddb">--</div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-title">
+      <span>Výškový profil trasy</span>
+      <span id="altNote" style="color:#ccc;text-transform:none;"></span>
+    </div>
+    <canvas id="altCanvas"></canvas>
+  </div>
+  <div class="panel" id="cityBox" style="display:none;">
+    <div class="panel-title">
+      <span>Projeté obce a města (podle ujeté vzdálenosti)</span>
+      <span style="color:#8a909d;text-transform:none;">Zdroj: OpenStreetMap Overpass API</span>
+    </div>
+    <div id="cityList"></div>
   </div>
 </div>
 <script>
-let mapyApiKey = '', leafletMap = null, trackLayer = null, pouzitOffline = false, aktualniBody = [];
-function barvaPodleG(g) { return g >= 0.65 ? '#ff5252' : (g >= 0.35 ? '#ffb300' : '#00e676'); }
-function klasifikujManevr(p) {
-  if (p.g < 0.35) return 'Normální jízda';
-  const ostry = p.g >= 0.65;
-  if (Math.abs(p.gx) >= Math.abs(p.gy)) return ostry ? 'Ostrá zatáčka' : 'Svižná zatáčka';
-  return p.gy < 0 ? (ostry ? 'Prudké brzdění' : 'Silnější brzdění') : (ostry ? 'Prudké zrychlení' : 'Svižné zrychlení');
+let mapyApiKey='',leafletMap=null,trackLayer=null,cityLayer=null,pouzitOffline=false,aktualniBody=[];
+const BARVY_OBCI=['#42a5f5','#ab47bc','#26a69a','#ffa726','#ec407a','#7e57c2','#66bb6a','#29b6f6','#ff7043','#8d6e63'];
+const escHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function barvaPodleG(g){return g>=0.65?'#ff5252':(g>=0.35?'#ffb300':'#00e676');}
+function klasifikujManevr(p){
+  if(p.g<0.35)return'Normální jízda';
+  const ostry=p.g>=0.65;
+  if(Math.abs(p.gx)>=Math.abs(p.gy))return ostry?'Ostrá zatáčka':'Svižná zatáčka';
+  return p.gy<0?(ostry?'Prudké brzdění':'Silnější brzdění'):(ostry?'Prudké zrychlení':'Svižné zrychlení');
 }
-function zobrazBanner(text) {
-  const b = document.getElementById('infoBanner');
-  b.style.display = text ? 'block' : 'none'; b.innerText = text || '';
+function zobrazBanner(text){
+  const b=document.getElementById('infoBanner');
+  b.style.display=text?'block':'none';b.innerText=text||'';
 }
-function inicializujMapu() {
-  const maLeaflet = (typeof L !== 'undefined'), maKlic = (mapyApiKey && mapyApiKey.length > 10);
-  if (!maLeaflet || !maKlic || pouzitOffline) {
-    document.getElementById('leafletMap').style.display = 'none';
-    document.getElementById('mapyLogo').style.display = 'none';
-    document.getElementById('offlineCanvas').style.display = 'block';
-    document.getElementById('modeBtn').innerText = 'Mapy.com';
-    zobrazBanner(!maLeaflet ? 'Offline režim (bez internetu).' : (!maKlic ? 'Chybí MAPY_API_KEY.' : 'Offline plátno.'));
+function vzdalenostM(lat1,lon1,lat2,lon2){
+  const R=6371000,rad=Math.PI/180,dLat=(lat2-lat1)*rad,dLon=(lon2-lon1)*rad;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin(dLon/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function inicializujMapu(){
+  const maLeaflet=(typeof L!=='undefined'),maKlic=(mapyApiKey&&mapyApiKey.length>10);
+  if(!maLeaflet||!maKlic||pouzitOffline){
+    document.getElementById('leafletMap').style.display='none';
+    document.getElementById('mapyLogo').style.display='none';
+    document.getElementById('offlineCanvas').style.display='block';
+    document.getElementById('modeBtn').innerText='Mapy.com';
+    zobrazBanner(!maLeaflet?'Offline režim (bez internetu).':(!maKlic?'Chybí MAPY_API_KEY.':'Offline plátno.'));
     return;
   }
   zobrazBanner('');
-  document.getElementById('offlineCanvas').style.display = 'none';
-  document.getElementById('leafletMap').style.display = 'block';
-  document.getElementById('mapyLogo').style.display = 'block';
-  document.getElementById('modeBtn').innerText = 'Offline plátno';
-  if (!leafletMap) {
-    leafletMap = L.map('leafletMap').setView([49.9387, 17.9026], 14);
-    L.tileLayer('https://api.mapy.com/v1/maptiles/basic/256/{z}/{x}/{y}?apikey=' + encodeURIComponent(mapyApiKey), {
-      minZoom: 0, maxZoom: 19, attribution: '&copy; Seznam.cz a.s. a další'
+  document.getElementById('offlineCanvas').style.display='none';
+  document.getElementById('leafletMap').style.display='block';
+  document.getElementById('mapyLogo').style.display='block';
+  document.getElementById('modeBtn').innerText='Offline plátno';
+  if(!leafletMap){
+    leafletMap=L.map('leafletMap').setView([49.9387,17.9026],14);
+    L.tileLayer('https://api.mapy.com/v1/maptiles/basic/256/{z}/{x}/{y}?apikey='+encodeURIComponent(mapyApiKey),{
+      minZoom:0,maxZoom:19,attribution:'&copy; Seznam.cz a.s. a další'
     }).addTo(leafletMap);
-    trackLayer = L.layerGroup().addTo(leafletMap);
+    cityLayer=L.layerGroup().addTo(leafletMap);
+    trackLayer=L.layerGroup().addTo(leafletMap);
   }
-  setTimeout(() => leafletMap.invalidateSize(), 100);
+  setTimeout(()=>leafletMap.invalidateSize(),100);
 }
-function vykresliBody(body) {
-  aktualniBody = body; inicializujMapu();
-  let maxSpd = 0, maxG = 0, redCnt = 0;
-  body.forEach(p => { if (p.speed > maxSpd) maxSpd = p.speed; if (p.g > maxG) maxG = p.g; if (p.g >= 0.65) redCnt++; });
-  document.getElementById('stMaxSpd').innerText = body.length ? maxSpd.toFixed(1) + ' km/h' : '--';
-  document.getElementById('stMaxG').innerText   = body.length ? maxG.toFixed(2) + ' G' : '--';
-  document.getElementById('stRed').innerText    = body.length ? redCnt : '--';
-  document.getElementById('stPts').innerText    = body.length;
-  if (body.length < 2) return;
-  if (document.getElementById('leafletMap').style.display !== 'none' && leafletMap) {
-    trackLayer.clearLayers(); const bounds = [];
-    for (let i = 1; i < body.length; i++) {
-      const a = body[i - 1], b = body[i];
-      L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: barvaPodleG(b.g), weight: 6, opacity: 0.92 })
-        .bindPopup('<b>' + klasifikujManevr(b) + '</b><br>Rychlost: ' + b.speed.toFixed(1) + ' km/h<br>Peak G: ' + b.g.toFixed(2) + ' G')
+function spocitejVysku(body){
+  const platne=[];let cumDist=0;
+  for(let i=0;i<body.length;i++){
+    if(i>0)cumDist+=vzdalenostM(body[i-1].lat,body[i-1].lon,body[i].lat,body[i].lon);
+    if(!isNaN(body[i].alt))platne.push({distKm:cumDist/1000,alt:body[i].alt});
+  }
+  if(platne.length<2)return{ok:false,celkemKm:cumDist/1000,body:[]};
+  const vyhl=platne.map((_,idx)=>{
+    let sum=0,cnt=0;
+    for(let k=Math.max(0,idx-2);k<=Math.min(platne.length-1,idx+2);k++){sum+=platne[k].alt;cnt++;}
+    return{distKm:platne[idx].distKm,alt:sum/cnt};
+  });
+  const PRAH=3.5;let ref=vyhl[0].alt,asc=0,desc=0,minA=vyhl[0].alt,maxA=vyhl[0].alt;
+  for(const p of vyhl){
+    if(p.alt<minA)minA=p.alt;if(p.alt>maxA)maxA=p.alt;
+    if(p.alt-ref>=PRAH){asc+=(p.alt-ref);ref=p.alt;}
+    else if(ref-p.alt>=PRAH){desc+=(ref-p.alt);ref=p.alt;}
+  }
+  return{ok:true,celkemKm:cumDist/1000,asc,desc,minA,maxA,body:vyhl};
+}
+function vykresliVyskovyProfil(v){
+  const c=document.getElementById('altCanvas');
+  c.width=c.clientWidth||600;c.height=c.clientHeight||150;
+  const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);
+  if(!v.ok||v.body.length<2){
+    document.getElementById('altNote').innerText='Starší záznam bez výškových dat';
+    ctx.fillStyle='#6c7382';ctx.font='13px sans-serif';ctx.textAlign='center';
+    ctx.fillText('Tato jízda neobsahuje sloupec nadmořské výšky (alt).',c.width/2,c.height/2);
+    return;
+  }
+  document.getElementById('altNote').innerText='Klouzavý průměr (5 bodů), hystereze 3,5 m';
+  const padL=48,padR=16,padT=16,padB=24,w=c.width-padL-padR,h=c.height-padT-padB;
+  const minY=Math.floor(v.minA-5),maxY=Math.ceil(v.maxA+5),spanY=Math.max(maxY-minY,10);
+  const maxX=Math.max(v.body[v.body.length-1].distKm,0.01);
+  const toX=d=>padL+(d/maxX)*w,toY=a=>padT+h-((a-minY)/spanY)*h;
+  ctx.strokeStyle='#232833';ctx.lineWidth=1;ctx.fillStyle='#8a909d';ctx.font='11px sans-serif';ctx.textAlign='right';
+  for(let i=0;i<=3;i++){
+    const val=minY+(spanY*i)/3,y=toY(val);
+    ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+w,y);ctx.stroke();
+    ctx.fillText(Math.round(val)+' m',padL-6,y+4);
+  }
+  ctx.textAlign='center';
+  for(let i=0;i<=4;i++){const km=(maxX*i)/4;ctx.fillText(km.toFixed(1)+' km',toX(km),c.height-6);}
+  const grad=ctx.createLinearGradient(0,padT,0,padT+h);
+  grad.addColorStop(0,'rgba(41,182,246,.42)');grad.addColorStop(1,'rgba(41,182,246,.03)');
+  ctx.beginPath();ctx.moveTo(toX(v.body[0].distKm),padT+h);
+  for(const p of v.body)ctx.lineTo(toX(p.distKm),toY(p.alt));
+  ctx.lineTo(toX(v.body[v.body.length-1].distKm),padT+h);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+  ctx.beginPath();
+  v.body.forEach((p,i)=>{const x=toX(p.distKm),y=toY(p.alt);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+  ctx.strokeStyle='#29b6f6';ctx.lineWidth=2.2;ctx.stroke();
+}
+function vykresliBody(body){
+  aktualniBody=body;inicializujMapu();
+  if(cityLayer)cityLayer.clearLayers();
+  document.getElementById('cityBox').style.display='none';
+  let maxSpd=0,maxG=0,redCnt=0;
+  body.forEach(p=>{if(p.speed>maxSpd)maxSpd=p.speed;if(p.g>maxG)maxG=p.g;if(p.g>=0.65)redCnt++;});
+  const vyska=spocitejVysku(body);
+  document.getElementById('stDist').innerText=body.length>1?vyska.celkemKm.toFixed(2)+' km':'--';
+  document.getElementById('stMaxSpd').innerText=body.length?maxSpd.toFixed(1)+' km/h':'--';
+  document.getElementById('stMaxG').innerText=body.length?maxG.toFixed(2)+' G':'--';
+  document.getElementById('stRed').innerText=body.length?redCnt:'--';
+  document.getElementById('stAsc').innerText=vyska.ok?'+'+Math.round(vyska.asc)+' m':'--';
+  document.getElementById('stDesc').innerText=vyska.ok?'-'+Math.round(vyska.desc)+' m':'--';
+  document.getElementById('stAltMm').innerText=vyska.ok?(Math.round(vyska.minA)+' / '+Math.round(vyska.maxA)+' m'):'--';
+  vykresliVyskovyProfil(vyska);
+  if(body.length<2)return;
+  if(document.getElementById('leafletMap').style.display!=='none'&&leafletMap){
+    trackLayer.clearLayers();const bounds=[];
+    for(let i=1;i<body.length;i++){
+      const a=body[i-1],b=body[i];
+      const altTxt=!isNaN(b.alt)?('<br>Výška: '+Math.round(b.alt)+' m n. m.'):'';
+      L.polyline([[a.lat,a.lon],[b.lat,b.lon]],{color:barvaPodleG(b.g),weight:6,opacity:.92})
+        .bindPopup('<b>'+klasifikujManevr(b)+'</b><br>Rychlost: '+b.speed.toFixed(1)+' km/h<br>Peak G: '+b.g.toFixed(2)+' G'+altTxt)
         .addTo(trackLayer);
-      bounds.push([b.lat, b.lon]);
+      bounds.push([b.lat,b.lon]);
     }
-    L.circleMarker([body[0].lat, body[0].lon], {radius:7,color:'#fff',fillColor:'#00e676',fillOpacity:1}).bindPopup('Start').addTo(trackLayer);
-    const l = body[body.length - 1];
-    L.circleMarker([l.lat, l.lon], {radius:7,color:'#fff',fillColor:'#29b6f6',fillOpacity:1}).bindPopup('Cíl').addTo(trackLayer);
-    leafletMap.fitBounds(bounds, { padding: [30, 30] });
-  } else {
-    const c = document.getElementById('offlineCanvas');
-    c.width = c.clientWidth || 600; c.height = c.clientHeight || 360;
-    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
-    let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
-    body.forEach(p => { minLat = Math.min(minLat, p.lat); maxLat = Math.max(maxLat, p.lat); minLon = Math.min(minLon, p.lon); maxLon = Math.max(maxLon, p.lon); });
-    const cosLat = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
-    const spanX = Math.max((maxLon - minLon) * cosLat, 0.0001), spanY = Math.max(maxLat - minLat, 0.0001);
-    const pad = 36, scale = Math.min((c.width - 2 * pad) / spanX, (c.height - 2 * pad) / spanY);
-    const offX = (c.width - spanX * scale) / 2, offY = (c.height - spanY * scale) / 2;
-    const toXY = p => ({ x: offX + (p.lon - minLon) * cosLat * scale, y: c.height - (offY + (p.lat - minLat) * scale) });
-    ctx.lineWidth = 5; ctx.lineCap = 'round';
-    for (let i = 1; i < body.length; i++) {
-      const p1 = toXY(body[i - 1]), p2 = toXY(body[i]);
-      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.strokeStyle = barvaPodleG(body[i].g); ctx.stroke();
+    L.circleMarker([body[0].lat,body[0].lon],{radius:7,color:'#fff',fillColor:'#00e676',fillOpacity:1}).bindPopup('Start').addTo(trackLayer);
+    const l=body[body.length-1];
+    L.circleMarker([l.lat,l.lon],{radius:7,color:'#fff',fillColor:'#29b6f6',fillOpacity:1}).bindPopup('Cíl').addTo(trackLayer);
+    leafletMap.fitBounds(bounds,{padding:[30,30]});
+  }else{
+    const c=document.getElementById('offlineCanvas');
+    c.width=c.clientWidth||600;c.height=c.clientHeight||340;
+    const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);
+    let minLat=90,maxLat=-90,minLon=180,maxLon=-180;
+    body.forEach(p=>{minLat=Math.min(minLat,p.lat);maxLat=Math.max(maxLat,p.lat);minLon=Math.min(minLon,p.lon);maxLon=Math.max(maxLon,p.lon);});
+    const cosLat=Math.cos(((minLat+maxLat)/2)*Math.PI/180);
+    const spanX=Math.max((maxLon-minLon)*cosLat,.0001),spanY=Math.max(maxLat-minLat,.0001);
+    const pad=36,scale=Math.min((c.width-2*pad)/spanX,(c.height-2*pad)/spanY);
+    const offX=(c.width-spanX*scale)/2,offY=(c.height-spanY*scale)/2;
+    const toXY=p=>({x:offX+(p.lon-minLon)*cosLat*scale,y:c.height-(offY+(p.lat-minLat)*scale)});
+    ctx.lineWidth=5;ctx.lineCap='round';
+    for(let i=1;i<body.length;i++){
+      const p1=toXY(body[i-1]),p2=toXY(body[i]);
+      ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.strokeStyle=barvaPodleG(body[i].g);ctx.stroke();
     }
   }
 }
-function parsujCsv(text) {
-  const radky = text.trim().split('\n'), body = [];
-  for (let i = 1; i < radky.length; i++) {
-    const col = radky[i].split(','); if (col.length < 5) continue;
-    const lat = parseFloat(col[1]), lon = parseFloat(col[2]);
-    if (!isNaN(lat) && !isNaN(lon) && (lat !== 0 || lon !== 0))
-      body.push({ lat, lon, speed: parseFloat(col[3]) || 0, g: parseFloat(col[4]) || 0, gx: parseFloat(col[5]) || 0, gy: parseFloat(col[6]) || 0 });
+function stejneBody(a,b){return Math.abs(a[0]-b[0])<1e-5&&Math.abs(a[1]-b[1])<1e-5;}
+function poskladejRingy(wayList){
+  const zbyva=wayList.map(w=>w.slice()),ringy=[];
+  while(zbyva.length>0){
+    let ring=zbyva.shift(),zmena=true;
+    while(zmena&&!stejneBody(ring[0],ring[ring.length-1])){
+      zmena=false;
+      for(let i=0;i<zbyva.length;i++){
+        const w=zbyva[i],konec=ring[ring.length-1],start=ring[0];
+        if(stejneBody(konec,w[0])){ring=ring.concat(w.slice(1));zbyva.splice(i,1);zmena=true;break;}
+        if(stejneBody(konec,w[w.length-1])){ring=ring.concat(w.slice(0,-1).reverse());zbyva.splice(i,1);zmena=true;break;}
+        if(stejneBody(start,w[w.length-1])){ring=w.slice(0,-1).concat(ring);zbyva.splice(i,1);zmena=true;break;}
+        if(stejneBody(start,w[0])){ring=w.slice(1).reverse().concat(ring);zbyva.splice(i,1);zmena=true;break;}
+      }
+    }
+    if(ring.length>=3)ringy.push(ring);
+  }
+  return ringy;
+}
+function bodVRingu(lat,lon,ring){
+  let uvnitr=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const yi=ring[i][0],xi=ring[i][1],yj=ring[j][0],xj=ring[j][1];
+    if(((yi>lat)!==(yj>lat))&&(lon<((xj-xi)*(lat-yi))/((yj-yi)||1e-12)+xi))uvnitr=!uvnitr;
+  }
+  return uvnitr;
+}
+function bodVObci(lat,lon,obec){
+  let vOuter=false;
+  for(const r of obec.outers){if(bodVRingu(lat,lon,r)){vOuter=true;break;}}
+  if(!vOuter)return false;
+  for(const r of obec.inners){if(bodVRingu(lat,lon,r))return false;}
+  return true;
+}
+async function nactiHraniceObci(){
+  if(aktualniBody.length<2)return;
+  if(typeof L==='undefined'){zobrazBanner('Pro načtení hranic obcí je potřeba připojení k internetu.');return;}
+  const btn=document.getElementById('cityBtn');btn.disabled=true;btn.innerText='Načítám hranice...';
+  zobrazBanner('Stahuji hranice obcí z OpenStreetMap Overpass API...');
+  try{
+    let minLat=90,maxLat=-90,minLon=180,maxLon=-180;
+    for(const p of aktualniBody){
+      if(p.lat<minLat)minLat=p.lat;if(p.lat>maxLat)maxLat=p.lat;
+      if(p.lon<minLon)minLon=p.lon;if(p.lon>maxLon)maxLon=p.lon;
+    }
+    const pad=.004;
+    const bbox=`${(minLat-pad).toFixed(5)},${(minLon-pad).toFixed(5)},${(maxLat+pad).toFixed(5)},${(maxLon+pad).toFixed(5)}`;
+    const q=`[out:json][timeout:25];relation["boundary"="administrative"]["admin_level"="8"](${bbox});out geom;`;
+    const r=await fetch('https://overpass-api.de/api/interpreter',{
+      method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
+      body:'data='+encodeURIComponent(q)
+    });
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const data=await r.json(),obce=[];
+    for(const el of(data.elements||[])){
+      if(el.type!=='relation'||!el.members)continue;
+      const jmeno=(el.tags&&el.tags.name)?el.tags.name:('Obec #'+el.id);
+      const outWays=[],inWays=[];
+      for(const m of el.members){
+        if(m.type==='way'&&m.geometry&&m.geometry.length>=2){
+          const pts=m.geometry.map(g=>[g.lat,g.lon]);
+          if(m.role==='inner')inWays.push(pts);else outWays.push(pts);
+        }
+      }
+      const outers=poskladejRingy(outWays),inners=poskladejRingy(inWays);
+      if(outers.length)obce.push({jmeno,outers,inners,distM:0});
+    }
+    let celkemM=0,mimoM=0;
+    for(let i=1;i<aktualniBody.length;i++){
+      const a=aktualniBody[i-1],b=aktualniBody[i],d=vzdalenostM(a.lat,a.lon,b.lat,b.lon);
+      if(d<=0)continue;celkemM+=d;
+      const mLat=(a.lat+b.lat)/2,mLon=(a.lon+b.lon)/2;let nalezeno=false;
+      for(const ob of obce){if(bodVObci(mLat,mLon,ob)){ob.distM+=d;nalezeno=true;break;}}
+      if(!nalezeno)mimoM+=d;
+    }
+    const projete=obce.filter(o=>o.distM>0).sort((a,b)=>b.distM-a.distM);
+    if(cityLayer&&document.getElementById('leafletMap').style.display!=='none'){
+      cityLayer.clearLayers();
+      projete.forEach((ob,idx)=>{
+        const barva=BARVY_OBCI[idx%BARVY_OBCI.length];
+        const pct=celkemM>0?(ob.distM/celkemM*100).toFixed(1):'0.0';
+        const opts={color:barva,weight:2.5,dashArray:'6,5',fillColor:barva,fillOpacity:.14};
+        const tip=escHtml(ob.jmeno)+' ('+pct+' %)';
+        if(ob.outers.length===1&&ob.inners.length>0){
+          L.polygon([ob.outers[0],...ob.inners],opts).bindTooltip(tip,{sticky:true}).addTo(cityLayer);
+        }else{
+          ob.outers.forEach(ring=>L.polygon(ring,opts).bindTooltip(tip,{sticky:true}).addTo(cityLayer));
+        }
+      });
+    }
+    const listEl=document.getElementById('cityList');listEl.innerHTML='';
+    if(!projete.length){
+      listEl.innerHTML='<div style="color:#8a909d;font-size:13px;">Pro tuto oblast se nepodařilo přiřadit žádnou obec.</div>';
+    }else{
+      projete.forEach((ob,idx)=>{
+        const barva=BARVY_OBCI[idx%BARVY_OBCI.length];
+        const pct=celkemM>0?(ob.distM/celkemM*100):0;
+        listEl.innerHTML+=`<div class="city-row"><div class="city-head"><b>${escHtml(ob.jmeno)}</b><span>${pct.toFixed(1)} % (${(ob.distM/1000).toFixed(2)} km)</span></div><div class="city-bar-bg"><div class="city-bar" style="width:${pct.toFixed(1)}%;background:${barva};"></div></div></div>`;
+      });
+      if(mimoM>10){
+        const pct=celkemM>0?(mimoM/celkemM*100):0;
+        listEl.innerHTML+=`<div class="city-row"><div class="city-head"><span style="color:#8a909d">Mimo načtené hranice</span><span>${pct.toFixed(1)} % (${(mimoM/1000).toFixed(2)} km)</span></div><div class="city-bar-bg"><div class="city-bar" style="width:${pct.toFixed(1)}%;background:#5a606d;"></div></div></div>`;
+      }
+    }
+    document.getElementById('cityBox').style.display='block';
+    zobrazBanner('');
+  }catch(e){
+    zobrazBanner('Nepodařilo se načíst hranice obcí (Overpass API je zaneprázdněné nebo chybí internet). Zkus to za chvilku znovu.');
+  }finally{btn.disabled=false;btn.innerText='Hranice obcí';}
+}
+function parsujCsv(text){
+  const radky=text.trim().split(/\r?\n/),body=[];
+  for(let i=1;i<radky.length;i++){
+    const col=radky[i].split(',');if(col.length<5)continue;
+    const lat=parseFloat(col[1]),lon=parseFloat(col[2]);
+    const alt=(col.length>8&&col[8].trim()!=='')?parseFloat(col[8]):NaN;
+    if(!isNaN(lat)&&!isNaN(lon)&&(lat!==0||lon!==0))
+      body.push({lat,lon,speed:parseFloat(col[3])||0,g:parseFloat(col[4])||0,gx:parseFloat(col[5])||0,gy:parseFloat(col[6])||0,alt});
   }
   return body;
 }
-async function nactiSeznamJizd() {
-  const r = await fetch('/api/runs'), d = await r.json();
-  mapyApiKey = d.apikey || '';
-  const sel = document.getElementById('runSelect'); sel.innerHTML = '';
-  if (!d.files || !d.files.length) { sel.innerHTML = '<option value="">Žádné jízdy</option>'; inicializujMapu(); return; }
-  d.files.forEach(f => { const o = document.createElement('option'); o.value = f; o.innerText = f; sel.appendChild(o); });
+async function nactiSeznamJizd(){
+  const d=await (await fetch('/api/runs')).json();mapyApiKey=d.apikey||'';
+  const sel=document.getElementById('runSelect');sel.innerHTML='';
+  if(!d.files||!d.files.length){sel.innerHTML='<option value="">Žádné jízdy</option>';inicializujMapu();return;}
+  d.files.forEach(f=>{const o=document.createElement('option');o.value=f;o.innerText=f;sel.appendChild(o);});
   nactiVybranouJizdu();
 }
-async function nactiVybranouJizdu() {
-  const f = document.getElementById('runSelect').value; if (!f) return;
-  const r = await fetch('/api/run?file=' + encodeURIComponent(f));
-  if (r.ok) vykresliBody(parsujCsv(await r.text()));
+async function nactiVybranouJizdu(){
+  const f=document.getElementById('runSelect').value;if(!f)return;
+  const r=await fetch('/api/run?file='+encodeURIComponent(f));
+  if(r.ok)vykresliBody(parsujCsv(await r.text()));
 }
-function stahniCsv() { const f = document.getElementById('runSelect').value; if (f) window.location.href = '/api/run?file=' + encodeURIComponent(f) + '&download=1'; }
-async function vytvorDemo() { await fetch('/api/demo', { method: 'POST' }); await nactiSeznamJizd(); document.getElementById('runSelect').value = '/demo_trasa.csv'; nactiVybranouJizdu(); }
-async function smazJizdu() { const f = document.getElementById('runSelect').value; if (f && confirm('Smazat ' + f + '?')) { await fetch('/api/delete?file=' + encodeURIComponent(f), { method: 'POST' }); nactiSeznamJizd(); } }
-function prepniRezim() { pouzitOffline = !pouzitOffline; vykresliBody(aktualniBody); }
+function stahniCsv(){const f=document.getElementById('runSelect').value;if(f)window.location.href='/api/run?file='+encodeURIComponent(f)+'&download=1';}
+async function vytvorDemo(){await fetch('/api/demo',{method:'POST'});await nactiSeznamJizd();document.getElementById('runSelect').value='/demo_trasa.csv';nactiVybranouJizdu();}
+async function smazJizdu(){const f=document.getElementById('runSelect').value;if(f&&confirm('Smazat '+f+'?')){await fetch('/api/delete?file='+encodeURIComponent(f),{method:'POST'});nactiSeznamJizd();}}
+function prepniRezim(){pouzitOffline=!pouzitOffline;vykresliBody(aktualniBody);}
 nactiSeznamJizd();
 </script></body></html>
 )rawliteral";
@@ -827,7 +1002,6 @@ void zpracujKrokJizdy(float v, bool platnaPoloha, double lat, double lon)
       (aktualniRezim == REZIM_1_8   && aktVysl.t1_8 > 0.0f)   ||
       (aktualniRezim == REZIM_1_4   && aktVysl.t1_4 > 0.0f);
 
-    // Ukončení i po ubrání plynu / brzdění (pokud už máš aspoň 1 mezičas)
     bool zpomalilPoVysledku = maAsponJedenVysledek(aktVysl) && (v < aktVysl.maxKmh - 15.0f);
 
     if (splnenCil || zpomalilPoVysledku)
@@ -836,7 +1010,7 @@ void zpracujKrokJizdy(float v, bool platnaPoloha, double lat, double lon)
     }
     else if (maPevnyStart && v < 1.0f && (tNow - tStart0 > 2.5f))
     {
-      resetujMereni(); // Zrušený rozjezd
+      resetujMereni();
     }
   }
 
@@ -846,7 +1020,7 @@ void zpracujKrokJizdy(float v, bool platnaPoloha, double lat, double lon)
 }
 
 // ==========================================
-// 9. SD KARTA – ZÁZNAM TRASY DO CSV
+// 9. SD KARTA – ZÁZNAM TRASY DO CSV (VČETNĚ ALT)
 // ==========================================
 bool platnyCsvNazev(const String &nazev)
 {
@@ -871,7 +1045,7 @@ bool spustZaznam()
   logFile = SD.open(aktualniSoubor, FILE_WRITE);
   if (!logFile) return false;
 
-  logFile.println("cas_ms,lat,lon,speed,peak_g,peak_gx,peak_gy,gz");
+  logFile.println("cas_ms,lat,lon,speed,peak_g,peak_gx,peak_gy,gz,alt");
   logFile.flush();
   nahravam = true;
   casStartuZaznamu = millis();
@@ -892,9 +1066,12 @@ void zastavZaznam()
 void zapisBodNaSD()
 {
   if (!nahravam || !sdPripojeno || !gps.location.isValid()) return;
-  logFile.printf("%lu,%.6f,%.6f,%.1f,%.2f,%.2f,%.2f,%.2f\n",
+  String altStr = (vyskaPlatna && gps.altitude.isValid() && isfinite(aktualni_vyska))
+                    ? String(aktualni_vyska, 1)
+                    : "";
+  logFile.printf("%lu,%.6f,%.6f,%.1f,%.2f,%.2f,%.2f,%.2f,%s\n",
                  millis() - casStartuZaznamu, gps.location.lat(), gps.location.lng(),
-                 aktualni_rychlost, secPeakG, secPeakGX, secPeakGY, gZ);
+                 aktualni_rychlost, secPeakG, secPeakGX, secPeakGY, gZ, altStr.c_str());
   logFile.flush();
   pocetBoduZaznamu++;
   secPeakG = secPeakGX = secPeakGY = 0.0f;
@@ -915,6 +1092,7 @@ void handleTelemetryApi()
 
   const VysledkyJizdy &v = maPosledniVysl ? posledniVysl : aktVysl;
   String staIp = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "";
+  bool altOk = vyskaPlatna && isfinite(aktualni_vyska);
 
   String json = "{";
   json += "\"mode\":\"" + String(NAZVY_REZIMU[aktualniRezim]) + "\",";
@@ -923,6 +1101,8 @@ void handleTelemetryApi()
   json += "\"time\":" + String(beziciCas, 2) + ",";
   json += "\"satellites\":" + String(pocet_satelitu) + ",";
   json += "\"gps_fix\":" + String(gps.location.isValid() ? "true" : "false") + ",";
+  json += "\"alt_ok\":" + String(altOk ? "true" : "false") + ",";
+  json += "\"alt\":" + String(altOk ? aktualni_vyska : 0.0f, 1) + ",";
   json += "\"gx\":" + String(gX, 2) + ",\"gy\":" + String(gY, 2) + ",\"gz\":" + String(gZ, 2) + ",";
   json += "\"gtotal\":" + String(gTotal, 2) + ",\"peak_g\":" + String(peakGTotal, 2) + ",";
   json += "\"r0_100\":" + String(v.t0_100, 2) + ",\"r60_100\":" + String(v.t60_100, 2) + ",";
@@ -941,8 +1121,7 @@ void handleTelemetryApi()
 
 void handleCalibrateApi()    { kalibrujAkcelerometr(); server.sendHeader("Connection", "close"); server.send(200, "application/json", "{\"ok\":true}"); }
 void handleResetPeakApi()    { vynulujPeak(); server.sendHeader("Connection", "close"); server.send(200, "application/json", "{\"ok\":true}"); }
-void handleRecordToggleApi() { if (nahravam) zastavZaznam(); else spustZaznam(); server.sendHeader("Connection", "close"); 
-                              server.send(200, "application/json", "{\"ok\":true}"); }
+void handleRecordToggleApi() { if (nahravam) zastavZaznam(); else spustZaznam(); server.sendHeader("Connection", "close"); server.send(200, "application/json", "{\"ok\":true}"); }
 
 void handleResultsApi()
 {
@@ -966,6 +1145,7 @@ void handleResultsApi()
   server.streamFile(f, "text/csv");
   f.close();
 }
+
 void handleRunsApi()
 {
   String json = "{\"apikey\":\"" + String(MAPY_API_KEY) + "\",\"files\":[";
@@ -999,11 +1179,32 @@ void handleRunsApi()
 
 void handleRunFileApi()
 {
-  if (!sdPripojeno || !server.hasArg("file")) { server.send(400, "text/plain", "Chybi file"); return; }
+  if (!sdPripojeno || !server.hasArg("file"))
+  {
+    server.sendHeader("Connection", "close");
+    server.send(400, "text/plain", "Chybi file");
+    return;
+  }
   String nazev = server.arg("file");
-  if (!platnyCsvNazev(nazev) || !SD.exists(nazev)) { server.send(404, "text/plain", "Nenalezeno"); return; }
-  if (nahravam && nazev == aktualniSoubor) { server.send(409, "text/plain", "Zastav zaznam"); return; }
+  if (!platnyCsvNazev(nazev) || !SD.exists(nazev))
+  {
+    server.sendHeader("Connection", "close");
+    server.send(404, "text/plain", "Nenalezeno");
+    return;
+  }
+  if (nahravam && nazev == aktualniSoubor)
+  {
+    server.sendHeader("Connection", "close");
+    server.send(409, "text/plain", "Zastav zaznam");
+    return;
+  }
   File f = SD.open(nazev, FILE_READ);
+  if (!f)
+  {
+    server.sendHeader("Connection", "close");
+    server.send(500, "text/plain", "Chyba cteni");
+    return;
+  }
   if (server.hasArg("download"))
     server.sendHeader("Content-Disposition", "attachment; filename=\"" + nazev.substring(1) + "\"");
   server.sendHeader("Connection", "close");
@@ -1012,28 +1213,47 @@ void handleRunFileApi()
 }
 
 void handleDeleteApi()
-
 {
-  if (!sdPripojeno || !server.hasArg("file")) { server.sendHeader("Connection", "close"); server.send(400, "text/plain", "Chyba"); return; }
+  if (!sdPripojeno || !server.hasArg("file"))
+  {
+    server.sendHeader("Connection", "close");
+    server.send(400, "text/plain", "Chyba");
+    return;
+  }
   String nazev = server.arg("file");
   if (platnyCsvNazev(nazev) && !(nahravam && nazev == aktualniSoubor)) SD.remove(nazev);
+  server.sendHeader("Connection", "close");
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
 void handleDemoApi()
 {
-  if (!sdPripojeno) { server.sendHeader("Connection", "close"); server.send(500, "text/plain", "SD err"); return; }
+  if (!sdPripojeno)
+  {
+    server.sendHeader("Connection", "close");
+    server.send(500, "text/plain", "SD err");
+    return;
+  }
   File f = SD.open("/demo_trasa.csv", FILE_WRITE);
-  if (!f) { server.send(500, "text/plain", "Write err"); return; }
-  f.println("cas_ms,lat,lon,speed,peak_g,peak_gx,peak_gy,gz");
-  f.println("1000,49.938000,17.901000,32.0,0.18,0.05,0.17,0.01");
-  f.println("2000,49.938350,17.901450,54.5,0.42,0.08,0.41,0.02");
-  f.println("3000,49.938720,17.901950,76.0,0.31,0.10,0.29,-0.01");
-  f.println("4000,49.939300,17.903000,68.0,0.78,0.14,-0.76,0.04");
-  f.println("5000,49.939380,17.903580,52.0,0.89,0.86,-0.22,0.03");
-  f.println("6000,49.938750,17.904320,62.0,0.48,0.22,0.42,-0.02");
-  f.println("7000,49.938000,17.901000,18.5,0.21,0.05,-0.20,0.01");
+  if (!f)
+  {
+    server.sendHeader("Connection", "close");
+    server.send(500, "text/plain", "Write err");
+    return;
+  }
+  f.println("cas_ms,lat,lon,speed,peak_g,peak_gx,peak_gy,gz,alt");
+  f.println("1000,49.938000,17.901000,32.0,0.18,0.05,0.17,0.01,258.0");
+  f.println("2000,49.938350,17.901450,54.5,0.42,0.08,0.41,0.02,263.5");
+  f.println("3000,49.938720,17.901950,76.0,0.31,0.10,0.29,-0.01,271.2");
+  f.println("4000,49.939050,17.902480,82.0,0.24,0.07,0.22,0.00,278.4");
+  f.println("5000,49.939300,17.903000,68.0,0.78,0.14,-0.76,0.04,284.6");
+  f.println("6000,49.939380,17.903580,52.0,0.89,0.86,-0.22,0.03,281.0");
+  f.println("7000,49.939050,17.904100,58.0,0.52,0.48,0.12,0.01,272.5");
+  f.println("8000,49.938750,17.904320,62.0,0.48,0.22,0.42,-0.02,266.8");
+  f.println("9000,49.938250,17.902900,44.0,0.68,0.10,-0.66,0.02,261.2");
+  f.println("10000,49.938000,17.901000,18.5,0.21,0.05,-0.20,0.01,257.6");
   f.close();
+  server.sendHeader("Connection", "close");
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -1058,7 +1278,6 @@ void vykresliTitulky()
     }
   }
 
-  // Malý štítek REC vpravo nahoře zůstane viditelný i přes titulky
   if (nahravam)
   {
     display.fillRect(102, 0, 26, 10, WHITE);
@@ -1072,7 +1291,7 @@ void vykresliTitulky()
   titulkyY--;
   if (titulkyY < -(POCET_RADKU_TITULKU * vyskaRadku))
   {
-    titulkyY = SCREEN_HEIGHT; // Plynulé opakování odspodu
+    titulkyY = SCREEN_HEIGHT;
   }
 }
 
@@ -1087,7 +1306,11 @@ void aktualizujOled()
     display.setTextSize(1);
     display.setCursor(0, 0);  display.printf("INFO | Sat:%d | SD:%s", pocet_satelitu, sdPripojeno ? "OK" : "ERR");
     display.setCursor(0, 14); display.printf("X:%.2f Y:%.2f Z:%.2f", gX, gY, gZ);
-    display.setCursor(0, 26); display.printf("Peak G: %.2f G", peakGTotal);
+    display.setCursor(0, 26);
+    if (vyskaPlatna && isfinite(aktualni_vyska))
+      display.printf("Peak:%.2fG Alt:%dm", peakGTotal, (int)roundf(aktualni_vyska));
+    else
+      display.printf("Peak G: %.2f G", peakGTotal);
     display.setCursor(0, 40); display.print("IP: ");
     display.print(WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "192.168.4.1");
     display.setCursor(0, 54); display.print("Podrz MODE = zpet");
@@ -1116,12 +1339,10 @@ void aktualizujOled()
     display.print("SD!");
   }
 
-  // Režim a G-force
   display.setTextSize(1);
   display.setCursor(0, 26);
   display.printf("[%s] G:%.2f", NAZVY_REZIMU[aktualniRezim], gTotal);
 
-  // Stopky
   display.setCursor(0, 38);
   display.setTextSize(2);
   if (beziMereni && maPevnyStart && tStart0 >= 0.0f)
@@ -1138,7 +1359,6 @@ void aktualizujOled()
     display.print("0.00 s");
   }
 
-  // Spodní řádek
   display.setTextSize(1);
   display.setCursor(0, 56);
   display.printf("Sat:%d | %s", pocet_satelitu, beziMereni ? "Jedu" : "Pripraven");
@@ -1154,7 +1374,6 @@ void obsluzTlacitka()
   uint8_t akceMode  = zkontrolujTlacitko(btnMode);
   uint8_t akceRec   = zkontrolujTlacitko(btnRec);
 
-  // LEVÉ TLAČÍTKO: ENTER
   if (akceEnter == 1)
   {
     if (obrazovka == OBR_TITULKY)
@@ -1168,7 +1387,7 @@ void obsluzTlacitka()
     }
     else if (maPosledniVysl)
     {
-      pripravTitulky(posledniVysl); // Znovu pustí poslední titulky
+      pripravTitulky(posledniVysl);
     }
     else
     {
@@ -1181,7 +1400,6 @@ void obsluzTlacitka()
     kalibrujAkcelerometr();
   }
 
-  // PROSTŘEDNÍ TLAČÍTKO: REŽIM / INFO
   if (akceMode == 1)
   {
     if (obrazovka == OBR_TITULKY) obrazovka = OBR_JIZDA;
@@ -1193,7 +1411,6 @@ void obsluzTlacitka()
     obrazovka = (obrazovka == OBR_INFO) ? OBR_JIZDA : OBR_INFO;
   }
 
-  // PRAVÉ TLAČÍTKO: START / STOP REC
   if (akceRec == 1)
   {
     if (nahravam) zastavZaznam();
@@ -1245,7 +1462,7 @@ void setup()
   {
     mpuPripojeno = true;
     mpu.setAccelerometerRange(MPU6050_RANGE_4_G);
-    mpu.setFilterBandwidth(MPU6050_BAND_10_HZ); // Hardwarový filtr proti vibracím
+    mpu.setFilterBandwidth(MPU6050_BAND_10_HZ);
   }
   Wire.setClock(400000);
   if (mpuPripojeno) kalibrujAkcelerometr();
@@ -1288,6 +1505,11 @@ void loop()
     if (gps.encode(GPS_Serial.read()))
     {
       if (gps.satellites.isUpdated()) pocet_satelitu = gps.satellites.value();
+      if (gps.altitude.isUpdated())
+      {
+        if (gps.altitude.isValid()) { aktualni_vyska = gps.altitude.meters(); vyskaPlatna = true; }
+        else { vyskaPlatna = false; }
+      }
       if (gps.speed.isUpdated() && (millis() - posledniGpsKrokMs >= 250))
       {
         posledniGpsKrokMs = millis();
@@ -1330,9 +1552,9 @@ void loop()
     posledniSerial = ted;
     if (Serial && Serial.availableForWrite() >= 64)
     {
-      Serial.printf("Rezim:%s | Sat:%d | %.1f km/h | G:%.2f | REC:%s\n",
+      Serial.printf("Rezim:%s | Sat:%d | %.1f km/h | Alt:%dm | G:%.2f | REC:%s\n",
                     NAZVY_REZIMU[aktualniRezim], pocet_satelitu, aktualni_rychlost,
-                    gTotal, nahravam ? "ON" : "OFF");
+                    vyskaPlatna ? (int)roundf(aktualni_vyska) : 0, gTotal, nahravam ? "ON" : "OFF");
     }
   }
 }
