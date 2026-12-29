@@ -33,4 +33,4 @@
       * SCK: šedý vodič -> **GPIO 12**
       * DO(MISO): oranžový vodič -> **GPIO 13**   
 
-![Obrázek](https://github.com/AdamBohm/rocnikovy-projekt/blob/main/Schema%20zapojeni,%20rocnikovy%20projekt.png?raw=true)
+![Obrázek](https://github.com/AdamBohm/rocnikovy-projekt/blob/main/Schema%20zapojeni%20V2.png)
