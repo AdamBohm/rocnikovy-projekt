@@ -1,0 +1,569 @@
+% ŠABLONA PRO PSANÍ ZÁVĚREČNÉ STUDIJNÍ PRÁCE
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[12pt, a4paper,
+oneside
+]{report}
+
+\RequirePackage{fontaxes}
+\makeatletter
+\providecommand{\fa@naming@exception}[3]{}
+\makeatother
+
+% --- odstraneni zbytkoveho textu "superiorSup" a pod. ---
+\AtBeginDocument{%
+	\immediate\write16{(cleaning stray figureversions output...)}%
+	\clearpage
+	\thispagestyle{empty}
+	\let\superiorSup\relax
+	\let\textOsF\relax
+	\let\textTOsF\relax
+	\let\liningLF\relax
+	\let\liningTLF\relax
+	\let\tabularTab\relax
+	\let\proportionalProp\relax
+	\let\tabularmath\relax
+	\let\proportionalmath\relax
+	\let\fontspechyperref\relax
+	\null
+	\newpage
+}
+
+%% Proměnné
+\newcommand\obor{INFORMAČNÍ TECHNOLOGIE}
+\newcommand\kodOboru{18-20-M/01}
+\newcommand\zamereni{se zaměřením na počítačové sítě a programování}
+\newcommand\skola{Střední škola průmyslová a umělecká, Opava}
+\newcommand\trida{IT4}
+\newcommand\jmenoAutora{Adam Bőhm}
+\newcommand\skolniRok{2026/2027}
+\newcommand\datumOdevzdani{31. 12. 2026}
+\newcommand\nazevPrace{Automobilový telemetrický systém na platformě ESP32-S3}
+
+\title{\nazevPrace}
+\author{\jmenoAutora}
+\date{\datumOdevzdani}
+
+\usepackage[top=2.5cm, bottom=2.5cm, left=3.5cm, right=1.5cm]{geometry}
+\usepackage[czech]{babel}
+\usepackage{iftex}
+\ifPDFTeX
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cmap}
+\usepackage{lmodern}
+\else
+\usepackage{fontspec}
+\setmainfont{Noto Serif}
+\setsansfont{Noto Sans}
+\setmonofont{Noto Sans Mono}
+\fi
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{hyperref}
+
+\linespread{1.25}
+\setlength{\parskip}{0.5em}
+
+\usepackage[pagestyles]{titlesec}
+\titleformat{\chapter}[block]{\scshape\bfseries\LARGE}{\thechapter}{10pt}{\vspace{0pt}}[\vspace{-22pt}]
+\titleformat{\section}[block]{\scshape\bfseries\Large}{\thesection}{10pt}{\vspace{0pt}}
+\titleformat{\subsection}[block]{\bfseries\large}{\thesubsection}{10pt}{\vspace{0pt}}
+
+\usepackage{tocloft}
+\setlength{\cftbeforechapskip}{0pt}
+\setlength{\cftbeforesecskip}{0pt}
+
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{url}
+\usepackage{pdfpages}
+\usepackage{upgreek}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{esint}
+\usepackage{mathrsfs}
+
+\makeatletter
+\@namedef{ver@figureversions.sty}{9999/99/99}
+\providecommand{\DeclareFigureVersion}[2]{}
+\providecommand{\figureversion}[1]{}
+\providecommand{\superiorSup}{}
+\providecommand{\textOsF}{}
+\providecommand{\textTOsF}{}
+\providecommand{\liningLF}{}
+\providecommand{\liningTLF}{}
+\providecommand{\tabularTab}{}
+\providecommand{\proportionalProp}{}
+\providecommand{\tabularmath}{}
+\providecommand{\proportionalmath}{}
+\makeatother
+
+\newcommand{\dif}{\mathrm{d}}
+
+\usepackage{listings}
+\usepackage{xcolor}
+\renewcommand{\lstlistingname}{Kód}
+\renewcommand{\lstlistlistingname}{Seznam programových kódů}
+
+\setlength{\headheight}{15pt}
+\AtBeginDocument{\clearpage\pagestyle{empty}}
+
+%% Začátek dokumentu
+%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+	
+	\pagestyle{empty}
+	\pagenumbering{Roman}
+	\clearpage
+	
+	%% Titulní stránka s informacemi
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	{\sffamily
+		%% Logo školy
+		\begin{figure}[h]
+			\centering
+			\includegraphics[width=0.6\linewidth]{image/logo-skoly.png} 
+		\end{figure}
+		
+		{\bfseries
+			\begin{center}
+				\vspace{0.025 \textheight}
+				\LARGE{ZÁVĚREČNÁ STUDIJNÍ PRÁCE}\\
+				\large{dokumentace}\\
+				\vspace{0.075 \textheight}
+				\LARGE {\nazevPrace}\\
+			\end{center}  
+		}
+		
+		%% Obrázek na titulní straně (hotová smontovaná krabička se zapnutým displejem)
+		\begin{figure}[h]
+			\centering
+			\includegraphics[width=0.55\linewidth]{image/20261229_195251.jpg} 
+		\end{figure}
+		
+		\vspace{0.02 \textheight}
+		\begin{table}[h!]
+			\begin{tabular}{ll}
+				\textbf{Autor:} & \jmenoAutora\\ 
+				\textbf{Obor:} & \kodOboru { } \obor\\
+				\textbf{} & \zamereni\\
+				\textbf{Třída:} & \trida\\
+				\textbf{Školní rok:} & \skolniRok\\
+			\end{tabular}
+		\end{table}		
+	}
+	
+	\clearpage
+	
+	\vspace*{0.65\textheight}
+	
+	\noindent{\large{\bfseries{Prohlášení}\\}}
+	\noindent{Prohlašuji, že jsem závěrečnou práci vypracoval samostatně a uvedl veškeré použité informační zdroje.\\}
+	\noindent{Souhlasím, aby tato studijní práce byla použita k výukovým a prezentačním účelům na Střední průmyslové a umělecké škole v Opavě, Praskova 399/8.}
+	\vfill
+	\noindent{V Opavě \datumOdevzdani\\}
+	\noindent
+	\begin{minipage}{\linewidth}
+		\hspace{9.5cm} 
+		\begin{tabular}{@{}p{6cm}@{}}
+			\dotfill \\
+			Podpis autora
+		\end{tabular}
+	\end{minipage}
+	
+	\clearpage
+	
+	%% Abstrakt (CZ + EN)
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\noindent{\Large{\bfseries{Abstrakt}\\}}
+	\noindent Práce se zabývá návrhem, konstrukcí a softwarovou implementací přenosného automobilového telemetrického systému postaveného na mikrokontroléru ESP32-S3 N16R8. Cílem zařízení je měření dynamických parametrů vozidla (zrychlení 0--100~km/h, 0--200~km/h, pružného zrychlení i sprintů na 1/8 a 1/4 míle), sledování podélného a příčného přetížení a záznam projeté trasy včetně nadmořské výšky na paměťovou kartu MicroSD. K výraznému zvýšení přesnosti a odezvy systém využívá dvoujádrovou architekturu FreeRTOS, konfiguraci GNSS přijímače NEO-6M binárním protokolem UBX a 50Hz senzorovou fúzi dat z GPS a akcelerometru MPU-6050. Zařízení pracuje autonomně pomocí 0,96" OLED displeje a tří fyzických tlačítek, přičemž zároveň provozuje asynchronní webový server s přenosem živých dat přes Server-Sent Events (SSE), výškovým profilem trasy a interaktivní mapou na platformě Mapy.com s vyhodnocením hranic projetých obcí pomocí OpenStreetMap Overpass API.
+	
+	\vspace{12pt}
+	\noindent{\large{\bfseries{Klíčová slova}}}
+	
+	\noindent ESP32-S3, automobilová telemetrie, GNSS, UBX, akcelerometr MPU-6050, senzorová fúze, FreeRTOS, REST API, Server-Sent Events, Mapy.com, Overpass API.
+	
+	\vspace{20pt}
+	
+	\noindent{\Large{\bfseries{Abstract}\\}}
+	\noindent This thesis focuses on the design, construction, and software implementation of a portable automotive telemetry system built on the ESP32-S3 N16R8 microcontroller. The device measures vehicle acceleration (0--100~km/h, 0--200~km/h, rolling intervals, and 1/8 and 1/4 mile drag runs), monitors longitudinal and lateral G-forces, and logs driven routes including elevation to a MicroSD card. To achieve responsive and reliable operation, the firmware leverages a dual-core FreeRTOS architecture, low-level UBX binary configuration of the NEO-6M GNSS receiver, and 50~Hz sensor fusion combining GPS speed with MPU-6050 accelerometer data. The unit operates standalone via a 0.96" OLED display and three physical buttons while simultaneously hosting an asynchronous web server featuring real-time Server-Sent Events (SSE) telemetry, an elevation profile chart, and an interactive route map using Mapy.com tiles with municipal boundary analysis via the OpenStreetMap Overpass API.
+	
+	\vspace{12pt}
+	\noindent{\large{\bfseries{Keywords}}}
+	
+	\noindent ESP32-S3, automotive telemetry, GNSS, UBX, MPU-6050 accelerometer, sensor fusion, FreeRTOS, REST API, Server-Sent Events, Mapy.com, Overpass API.
+	
+	\clearpage
+	
+	%% Obsah
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\tableofcontents
+	
+	\pagenumbering{arabic}
+	\setcounter{page}{1}
+	
+	%% Úvod (povinný, nečíslovaný, max. 1 strana)
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\chapter*{Úvod}
+	\addcontentsline{toc}{chapter}{Úvod}
+	\pagestyle{fancy}
+	
+	Měření jízdní dynamiky a záznam telemetrických dat z jízdy patří k běžným nástrojům při porovnávání parametrů vozidel, testování technického stavu po úpravách i vyhodnocování jízdního stylu. Komerční zařízení zaměřená na tento účel (např. Dragy nebo RaceBox) však představují pro běžného uživatele poměrně vysokou finanční investici a často pracují jako uzavřené systémy závislé na proprietární mobilní aplikaci.
+	
+	Motivací k volbě tohoto tématu byla snaha propojit oblast vestavěných systémů, programování a praktické elektroniky s dlouhodobým zájmem o automobilovou techniku. Projekt vznikl s cílem vytvořit cenově dostupnou alternativu (zhruba za třetinu ceny běžných komerčních jednotek), která umožní změřit reálnou dynamiku vlastních vozidel, zaznamenat projetou trasu a zároveň nabídne plnou kontrolu nad hardwarem, firmwarem i formátem naměřených dat.
+	
+	Hlavní cíle práce byly stanoveny následovně:
+	\begin{enumerate}
+		\item Změřit zrychlení vozidla (zejména 0--100~km/h, ale také pružné zrychlení a sprinty na pevnou vzdálenost) s co nejvyšší časovou přesností a rychlou odezvou.
+		\item Zaznamenávat projetou trasu včetně nadmořské výšky a vyhodnocovat dynamiku jízdy podle přetížení (zrychlení, brzdění, průjezd zatáčkami).
+		\item Zajistit autonomní provoz pomocí integrovaného displeje a fyzických tlačítek i pohodlné ovládání přes responzivní webové rozhraní bez nutnosti externího programu.
+		\item Ukládat naměřené trasy i výsledky sprintů na MicroSD kartu v otevřeném formátu CSV pro snadnou archivaci, vizualizaci a další zpracování v tabulkovém procesoru.
+	\end{enumerate}
+	
+	První kapitola seznamuje s teoretickými principy měření rychlosti pomocí GNSS, inerciálním měřením přetížení, senzorovou fúzí a použitými komunikačními protokoly. Druhá kapitola představuje a objektivně zdůvodňuje výběr hardwarových a softwarových technologií. Třetí kapitola detailně popisuje zapojení, konstrukci krabičky, vícevláknovou architekturu firmwaru a realizaci webového rozhraní. Čtvrtá kapitola shrnuje výsledky testování, uživatelský manuál a vyhodnocení splněných cílů.
+	
+	%% 1. Teoretická a metodická východiska
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\chapter{Automobilová telemetrie a principy měření}
+	\label{chap:teorie}
+	
+	\section{Princip měření polohy a rychlosti pomocí GNSS}
+	Globální navigační satelitní systémy (GNSS), mezi které patří například americký GPS, určují polohu přijímače metodou \textbf{trilaterace}. Přijímač zachycuje rádiové signály vysílané družicemi, ze zpoždění signálu vypočítává pseudovzdálenosti a k jednoznačnému určení tří prostorových souřadnic (zeměpisná šířka, délka, nadmořská výška) i korekci vlastní časové chyby potřebuje příjem signálu obvykle alespoň ze čtyř družic.
+	
+	Po prvním zapnutí dochází k takzvanému \textbf{studenému startu} (\emph{cold start}), kdy přijímač nezná přesnou polohu družic (almanach a efemeridy) a nalezení polohy může trvat desítky sekund až několik minut. Při následném zapnutí v krátkém čase využívá uložená data (\textbf{teplý start}) a fix získává výrazně rychleji. Přijímač odesílá naměřené hodnoty po sériové lince buď ve standardních textových větách protokolu \textbf{NMEA 0183} (např. \texttt{\$GPRMC} obsahující polohu a rychlost, \texttt{\$GPGGA} obsahující nadmořskou výšku a počet satelitů), nebo v kompaktním binárním protokolu \textbf{UBX} (výrobce u-blox), který umožňuje přímou konfiguraci rychlosti linky, aktivních zpráv, obnovovací frekvence i dynamického modelu pohybu~\cite{ublox_ubx}.
+	
+	Výchozí obnovovací frekvence základních modulů bývá 1~Hz (jeden vzorek za sekundu), což při prudké akceleraci nebo brzdění vnáší do měření časovou chybu až několik desetin sekundy. Přesnost lze zvýšit jednak zvýšením obnovovací frekvence přijímače (např. na 5~Hz, tedy periodu 200~ms), jednak lineární interpolací mezi dvěma sousedními vzorky a kombinací s inerciálním senzorem.
+	
+	\section{Inerciální měření přetížení a filtrace signálu}
+	Tříosý MEMS akcelerometr měří zrychlení působící podél tří vzájemně kolmých os ($X, Y, Z$), typicky vyjadřované v násobcích tíhového zrychlení ($1\text{ G} \approx 9{,}81\text{ m/s}^2$). V automobilové telemetrii se pro hodnocení jízdní dynamiky sleduje především vodorovná rovina -- \textbf{podélná osa} (zrychlení a brzdění) a \textbf{příčná osa} (boční přetížení při průjezdu zatáčkami), přičemž výsledné horizontální přetížení vyjadřuje euklidovská norma:
+	\begin{equation}
+		g_{\text{total}} = \sqrt{g_x^2 + g_y^2}.
+		\label{eq:gtotal}
+	\end{equation}
+	
+	Surový signál z akcelerometru upevněného ve vozidle obsahuje kromě skutečné dynamiky jízdy také vysokofrekvenční mechanické vibrace motoru, karoserie a krátkodobé rázy z nerovností vozovky. Bez filtrace by tyto špičky způsobovaly falešná překročení prahových hodnot přetížení a zkreslení výsledků. K jejich potlačení se kombinuje \textbf{hardwarová dolnopropustná filtrace} přímo v senzoru a \textbf{softwarový exponenciální filtr} (\emph{exponential moving average}), který rychle tlumí milisekundové výchylky a zachovává trend skutečného manévru.
+	
+	\section{Senzorová fúze GNSS a IMU}
+	Samotný GPS signál vykazuje v důsledku interního filtrování přijímače i nízké frekvence zpoždění při náhlém brzdění nebo rozjezdu z místa. Naopak samotný akcelerometr reaguje okamžitě, ale jeho integrací do rychlosti vzniká při delším čase kumulativní chyba (\emph{drift}) způsobená šumem a sklonem vozovky.
+	
+	Tuto nevýhodu odstraňuje \textbf{senzorová fúze} pomocí \textbf{komplementárního filtru}. V krátkém intervalu mezi GPS pakety (zde každých 20~ms, tedy 50~Hz) se rychlost predikuje integrací podélného zrychlení z akcelerometru a při příchodu každého platného GPS vzorku se plynule koriguje směrem k družicové rychlosti. Při detekci klidu vozidla se navíc uplatňuje technika \textbf{ZUPT} (\emph{Zero-Velocity Update}), která vynuluje rychlost a průběžně aktualizuje odhad statické odchylky (sklonu silnice).
+	
+	\section{Komunikační sběrnice a síťová architektura}
+	Projekt propojuje periferie přes tři standardní sériová rozhraní a moderní webové protokoly:
+	\begin{itemize}
+		\item \textbf{I2C} -- synchronní dvouvodičová sběrnice (\texttt{SDA}, \texttt{SCL}) umožňující připojit více zařízení s unikátními adresami na stejné piny; využita pro OLED displej (\texttt{0x3C}) a akcelerometr (\texttt{0x68}).
+		\item \textbf{SPI} -- rychlá synchronní sběrnice (\texttt{SCK}, \texttt{MISO}, \texttt{MOSI}, \texttt{CS}) vhodná pro datově náročnější přenosy; využita pro čtečku MicroSD karet.
+		\item \textbf{UART} -- asynchronní sériová komunikace (\texttt{RX}, \texttt{TX}) s kříženým zapojením; využita pro komunikaci s GNSS modulem.
+		\item \textbf{REST API a Server-Sent Events (SSE)} -- architektura klient--server, kde mikrokontrolér poskytuje datové endpointy vracející JSON a soubory CSV. Zatímco klasický \emph{HTTP polling} vyžaduje opakované otevírání nových spojení z prohlížeče, jednosměrný stream \textbf{SSE} udržuje jedno spojení a umožňuje serveru aktivně odesílat telemetrii v pravidelném intervalu s nižší režií.
+	\end{itemize}
+	
+	\section{Srovnání s komerčními řešeními a východiska projektu}
+	Komerční jednotky typu Dragy nebo RaceBox využívají novější multi-GNSS přijímače (často s frekvencí 10--25~Hz), přesnou kalibraci z výroby a doprovodné mobilní aplikace s online žebříčky. Jejich nevýhodou je vyšší pořizovací cena a uzavřený ekosystém. Tento projekt nedosahuje vysoké frekvence specializovaných GNSS čipů, avšak za přibližně třetinovou cenu hardwaru nabízí otevřený formát dat, vlastní webový server fungující bez instalace aplikace a přímou kombinaci měření sprintů s interaktivní mapou a výškovým profilem.
+	
+	%% 2. Využité technologie
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\chapter{Využité technologie}
+	\label{chap:technologie}
+	
+	\section{Hardwarové komponenty}
+	\begin{itemize}
+		\item \textbf{Mikrokontrolér ESP32-S3 N16R8:} Dvoujádrový 32bitový mikrokontrolér (240~MHz) s 16~MB QIO Flash, 8~MB Octal PSRAM a integrovaným Wi-Fi/Bluetooth rozhraním~\cite{espressif_esp32s3}. Zvolen byl pro příznivý poměr ceny a výkonu, dostatek volných GPIO pinů bez kolizí mezi sběrnicemi a kapacitu paměti umožňující současný provoz vícevláknového sběru dat, webového serveru i cacheování tras v PSRAM.
+		\item \textbf{GNSS přijímač NEO-6M:} Rozšířený a cenově dostupný modul pro příjem GPS signálu (s vestavěnou keramickou anténou a podporou NMEA i binárního protokolu UBX) komunikující po UART2. Napájen je z 5V větve kvůli stabilní práci interního napěťového regulátoru.
+		\item \textbf{Akcelerometr GY-521 (MPU-6050):} Tříosý inerciální senzor (akcelerometr a gyroskop) připojený přes sběrnici I2C. Nabízí nastavitelný rozsah měření (zvoleno $\pm 4\text{ G}$ pro silniční provoz) a integrovaný hardwarový dolnopropustný filtr (nastavený na 10~Hz), který výrazně snižuje mechanický šum již na úrovni senzoru.
+		\item \textbf{OLED displej 0,96" (řadič SSD1306):} Monochromatický displej s rozlišením $128 \times 64$~px sdílející I2C sběrnici (400~kHz). Umožňuje autonomní provoz ve vozidle bez nutnosti připojovat mobilní telefon a zajišťuje dobrý kontrast i čitelnost za šera.
+		\item \textbf{Aktivní čtečka MicroSD karet:} Modul s integrovaným napěťovým regulátorem a převodníkem logických úrovní pro karty se souborovým systémem FAT32. Zajišťuje trvalé lokální ukládání tras i tabulky výsledků při výpadku napájení.
+		\item \textbf{Modul se třemi mikrospínači:} Ovládací prvek s externími pull-down rezistory umožňující spolehlivé offline ovládání za jízdy (výběr režimu, záznam trasy, kalibrace senzoru, přepnutí na stavovou obrazovku).
+		\item \textbf{3D tisk (materiál PETG) a spojovací materiál:} Vlastní ochranná krabička byla vytištěna metodou FDM z materiálu PETG, který byl oproti běžnému PLA zvolen díky vyšší tepelné odolnosti při umístění v interiéru vozidla na slunci a dobré mechanické tuhosti pro pevné uchycení akcelerometru pomocí šroubů M3$\times$6 se zápustnou hlavou.
+	\end{itemize}
+	
+	\section{Softwarové nástroje, knihovny a služby}
+	\begin{itemize}
+		\item \textbf{Jazyk C++, Arduino framework a PlatformIO (VS Code):} Jazyk C++ v prostředí PlatformIO poskytuje rychlou správu závislostí (\texttt{platformio.ini}), přímý přístup k periferiím ESP32-S3 a přehledné členění projektu~\cite{platformio}.
+		\item \textbf{FreeRTOS:} Real-time operační systém integrovaný přímo v jádře ESP32-S3. Umožňuje oddělit časově kritické vyčítání senzorů od síťové komunikace rozdělením úloh na obě procesorová jádra a synchronizaci přes mutexy.
+		\item \textbf{Knihovny projektu:}
+		\begin{itemize}
+			\item \texttt{TinyGPS++} -- dekódování NMEA vět, validace fixu, čtení rychlosti/výšky a výpočet vzdálenosti mezi souřadnicemi~\cite{tinygps};
+			\item \texttt{Adafruit MPU6050} a \texttt{Adafruit Unified Sensor} -- nastavení rozsahu, hardwarového filtru a převod akcelerace do jednotek $\text{m/s}^2$~\cite{adafruit};
+			\item \texttt{Adafruit GFX} a \texttt{Adafruit SSD1306} -- vykreslování textů, ukazatelů a animovaného rolování výsledků na OLED displeji~\cite{adafruit};
+			\item \texttt{ESPAsyncWebServer} a \texttt{AsyncTCP} (fork \texttt{ESP32Async}) -- neblokující asynchronní HTTP server s podporou SSE a proudového odesílání souborů z paměti; zvolen namísto starší větve \texttt{ESPAsyncWebServer-esphome} kvůli kompatibilitě s jádrem Arduino-ESP32 3.x (řešení chyby chybějící hlavičky \texttt{IPv6Address.h})~\cite{esp32async}.
+		\end{itemize}
+		\item \textbf{HTML5, CSS3, Vanilla JavaScript a \texttt{<canvas>}:} Frontend uložený přímo ve Flash paměti mikrokontroléru bez těžkých frameworků. Prvek \texttt{<canvas>} zajišťuje vykreslování živého G-meteru, grafu výškového profilu, offline mapového náhledu i akcelerované kreslení trasy v Leafletu.
+		\item \textbf{Leaflet.js, Mapy.com API a OpenStreetMap Overpass API:} Open-source mapová knihovna Leaflet.js~\cite{leaflet} v kombinaci s rastrovými dlaždicemi Mapy.com~\cite{mapy_api} poskytuje detailní podklady ČR. Veřejné Overpass API~\cite{overpass} umožňuje bez registrace stahovat vektory administrativních hranic obcí (\texttt{admin\_level=8}) pro vyhodnocení procentuálního podílu trasy.
+		\item \textbf{Autodesk Inventor:} CAD nástroj použitý pro návrh přesných rozměrů 3D krabičky, otvorů pro displej, tlačítka, USB-C port a MicroSD slot.
+		\item \textbf{Git a GitHub:} Verzování kódu a dokumentace, zálohování projektu a bezpečné oddělení přístupových údajů (\texttt{include/secrets.h} v \texttt{.gitignore}).
+	\end{itemize}
+	
+	%% 3. Způsoby řešení a použité postupy
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\chapter{Způsoby řešení a použité postupy}
+	\label{chap:reseni}
+	
+	\section{Hardwarové zapojení a řešení problémů při oživování}
+	Jednotlivé moduly jsou k desce ESP32-S3 N16R8 připojeny podle tabulky~\ref{tab:pinout}.
+	
+	\begin{table}[h]
+		\caption{Přehled zapojení periferií k mikrokontroléru ESP32-S3 N16R8.}
+		\label{tab:pinout}
+		\centering
+		\footnotesize
+		\begin{tabularx}{\textwidth}{llll}
+			\toprule
+			\textbf{Modul} & \textbf{Pin modulu} & \textbf{Pin ESP32-S3} & \textbf{Sběrnice / Poznámka} \\
+			\midrule
+			OLED SSD1306 (\texttt{0x3C}) & \texttt{VCC/GND/SDA/SCL} & \texttt{3V3/GND/8/9} & I2C, 400~kHz \\
+			GY-521 MPU-6050 (\texttt{0x68}) & \texttt{VCC/GND/SDA/SCL} & \texttt{3V3/GND/8/9} & I2C, 400~kHz \\
+			GPS NEO-6M & \texttt{VCC/GND/TX/RX} & \texttt{5V/GND/18/17} & UART2 (kříženě) \\
+			MicroSD čtečka & \texttt{VCC/GND/CS/MOSI/SCK/MISO} & \texttt{5V/GND/10/11/12/13} & SPI (16$\to$8$\to$4~MHz) \\
+			Tlačítkový modul & \texttt{-/+/1/2/3} & \texttt{GND/3V3/4/5/6} & Pull-down (\texttt{INPUT}, \texttt{HIGH}) \\
+			\bottomrule
+		\end{tabularx}
+	\end{table}
+	
+	Během oživování hardwaru bylo nutné vyřešit dva klíčové problémy:
+	\begin{itemize}
+		\item \textbf{Aktivace 5V napájecí větve (\texttt{IN-OUT}):} Na použité vývojové desce ESP32-S3 N16R8 není ve výchozím stavu na pinu \texttt{5V} přivedeno napětí z USB-C konektoru. Aktivní MicroSD čtečka i GNSS modul přitom vyžadují 5~V pro své interní regulátory. Problém byl vyřešen propájením pájecí propojky \texttt{IN-OUT} na desce ESP32-S3.
+		\item \textbf{Bezpečné napájení a logika tlačítek:} Použitý tlačítkový modul obsahuje externí \textbf{pull-down} rezistory (v klidu 0~V / \texttt{LOW}, při stisku napájecí napětí \texttt{HIGH}). Proto musí být pin \texttt{+} připojen výhradně na \texttt{3V3} (vstupy ESP32-S3 nejsou 5V tolerantní) a v kódu musí být místo interního \texttt{INPUT\_PULLUP} nastaven čistý vstup \texttt{INPUT} s aktivní úrovní \texttt{BTN\_STISK = HIGH}.
+	\end{itemize}
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.9\textwidth]{image/schema-zapojeni-V2.png}
+		\caption{Schéma propojení mikrokontroléru ESP32-S3 N16R8 se všemi periferiemi (OLED, MPU-6050, GPS NEO-6M, MicroSD čtečka a tlačítka s 10k$\Omega$ pull-down rezistory).}
+		\label{fig:schema_zapojeni}
+	\end{figure}
+	
+	\section{Konstrukce krabičky a přemapování os senzoru}
+	Pro uložení elektroniky byla v programu Autodesk Inventor navržena pětidílná krabička z materiálu PETG s vyvedeným přístupem k USB-C portu, slotu na MicroSD kartu, třem tlačítkům a 0,96" OLED displeji na horním víku. Keramická anténa GNSS modulu směřuje volně vzhůru pro minimalizaci stínění signálu (viz obrázek~\ref{fig:krabicka}).
+	
+	\begin{figure}[h!]
+		\centering
+		\begin{subfigure}[b]{0.47\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{image/20261229_195318.jpg}
+			\caption{Pohled na horní víko s OLED displejem, tlačítky a vyvedenou GPS anténou.}
+			\label{fig:krabicka_horni}
+		\end{subfigure}
+		\hfill
+		\begin{subfigure}[b]{0.47\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{image/20261229_195329.jpg}
+			\caption{Zadní a boční pohled s přístupem k USB-C konektoru a slotu MicroSD.}
+			\label{fig:krabicka_zadni}
+		\end{subfigure}
+		\caption{Hotová pětidílná krabička vytištěná z materiálu PETG.}
+		\label{fig:krabicka}
+	\end{figure}
+	
+	Akcelerometr GY-521 je k vnitřní stěně krabičky upevněn dvěma šrouby M3$\times$6 se zápustnou hlavou (s pinem \texttt{INT} nahoře). Oproti výchozímu vodorovnému uložení jsou proto fyzické osy senzoru otočené. Softwarové přemapování je vyřešeno na jediném místě ve funkci \texttt{ctiSuroveOsyAuta()}, díky čemuž mají G-meter, klasifikace manévrů i fúze rychlosti jednotnou souřadnou soustavu:
+	\begin{itemize}
+		\item příčná osa auta (\texttt{bok}, osa $X$) $\leftarrow -Z$ senzoru (\texttt{IMU\_ZNAK\_BOK = -1.0f}),
+		\item podélná osa auta (\texttt{dopredu}, osa $Y$) $\leftarrow -X$ senzoru (\texttt{IMU\_ZNAK\_DOPREDU = -1.0f}),
+		\item svislá osa auta (\texttt{nahoru}, osa $Z$) $\leftarrow +Y$ senzoru (\texttt{IMU\_ZNAK\_NAHORU = 1.0f}).
+	\end{itemize}
+	
+	\section{Adresářová struktura a konfigurace projektu}
+	Projekt je verzován v Gitu a organizován podle standardu PlatformIO s oddělením citlivých přístupových údajů od veřejného kódu:
+	
+	\begin{verbatim}
+		RocnikovyProjekt/
+		|-- include/
+		|   |-- secrets.example.h   # veřejná šablona bez hesel
+		|   `-- secrets.h           # lokální Wi-Fi údaje a MAPY_API_KEY (v .gitignore)
+		|-- src/
+		|   `-- main.cpp            # kompletní firmware i vložené HTML/CSS/JS šablony
+		|-- platformio.ini          # definice desky, 8MB Octal PSRAM a knihoven
+		|-- .gitignore              # ignoruje .pio/, .vscode/ a include/secrets.h
+		`-- README.md               # přehled projektu, zapojení a návod k sestavení
+	\end{verbatim}
+	
+	V souboru \texttt{platformio.ini} je aktivována konfigurace paměti pro variantu N16R8: \texttt{board\_build.arduino.memory\_type = qio\_opi}, \texttt{board\_build.flash\_mode = qio}, \texttt{board\_build.psram\_type = opi} a příznak \texttt{-DBOARD\_HAS\_PSRAM}.
+	
+	\needspace{4\baselineskip}
+	\section{Dvoujádrová architektura FreeRTOS a optimalizace sběrnic}
+	Původní jednovláknová verze s blokujícím \texttt{WebServerem} trpěla zpožděním při souběžném stahování velkých tras z SD karty a opakovaném 120ms dotazování z prohlížeče. Finální firmware proto rozděluje zátěž na obě jádra ESP32-S3:
+	\begin{itemize}
+		\item \textbf{Jádro 1 (\texttt{sensorTask}, priorita 2, zásobník 8\,192~B):} Zajišťuje časově kritickou obsluhu tlačítek (debounce 45~ms, rozlišení krátkého a dlouhého stisku 1\,200~ms), čtení UART bufferu GPS, 50Hz měření IMU a fúzi rychlosti, 25Hz vyhodnocování sprintových disciplín, 1Hz ukládání bodů do kruhového RAM bufferu (32 záznamů) s neblokujícím zápisem na SD kartu a překreslování OLED (5~Hz běžná obrazovka, $\sim$18~FPS plynulé rolování výsledků).
+		\item \textbf{Jádro 0 (\texttt{webPushTask}, priorita 1, zásobník 4\,096~B + síťový stack):} Obsluhuje Wi-Fi, asynchronní HTTP server \texttt{ESPAsyncWebServer} a rozesílání JSON telemetrie přes SSE (\texttt{/events}) v intervalu 100~ms (10~Hz) při připojeném klientovi.
+	\end{itemize}
+	
+	Bezpečné sdílení dat mezi jádry zajišťují tři FreeRTOS mutexy: \texttt{stateMutex} (sdílený snímek \texttt{TelemSnapshot}), \texttt{sdMutex} (výlučný přístup ke sběrnici SPI / SD kartě) a \texttt{cacheMutex} (přístup k vyrovnávací paměti v PSRAM). Příkazy z webu (kalibrace, reset peaku, start/stop záznamu) jsou řešeny přes \texttt{volatile} příznaky, aby jádro 0 nikdy přímo nesahalo na sběrnice I2C a SPI.
+	
+	Pro odstranění úzkých hrdel sběrnic byl dále zvětšen příjmový buffer GPS linky na \textbf{2\,048~B} (\texttt{GPS\_Serial.setRxBufferSize(2048)}), SD karta je inicializována s automatickým výběrem maximální stabilní frekvence SPI (\textbf{16~MHz}, případně fallback na 8~MHz či 4~MHz) a naposledy čtená CSV trasa je ukládána do \textbf{8~MB PSRAM} (\texttt{ps\_malloc}, limit 2~MB, s bezpečnostním fallbackem na běžnou RAM) přes \texttt{std::shared\_ptr<uint8\_t>}, což zrychluje opakované odesílání na web a umožňuje paralelní čtení více požadavků.
+	
+	\section{UBX konfigurace GNSS, filtrace otřesů a 50Hz fúze rychlosti}
+	Po spuštění odešle firmware modulu NEO-6M sekvenci binárních příkazů UBX (s automaticky počítaným kontrolním součtem Fletcher):
+	\begin{enumerate}
+		\item \texttt{UBX-CFG-PRT} -- zvýšení přenosové rychlosti na \textbf{38\,400~baud} s následným ověřením příjmu NMEA dat (\texttt{overNmeaPrijem()}); v případě nepodporovaného klonu se linka bezpečně vrátí na 9\,600~baud.
+		\item \texttt{UBX-CFG-MSG} -- vypnutí zbytečných vět (\texttt{GLL}, \texttt{GSA}, \texttt{GSV}, \texttt{VTG}) a ponechání pouze \texttt{RMC} a \texttt{GGA}.
+		\item \texttt{UBX-CFG-RATE} -- zkrácení periody výpočtu z 1\,000~ms na \textbf{200~ms (5~Hz)}.
+		\item \texttt{UBX-CFG-NAV5} -- přepnutí dynamického modelu na \textbf{Automotive} (rychlejší reakce na změnu rychlosti vozidla).
+	\end{enumerate}
+	
+	Data z akcelerometru MPU-6050 jsou nejprve zbavena šumu hardwarovým 10Hz filtrem a poté měřena v 50~Hz se softwarovým exponenciálním vyhlazením ($\alpha = 0{,}14$, což odpovídá podobné časové konstantě jako původní $\alpha = 0{,}22$ při 25~Hz):
+	\begin{equation}
+		g_{f,k} = g_{f,k-1} + \alpha \cdot (g_{r,k} - g_{f,k-1}).
+		\label{eq:ema}
+	\end{equation}
+	
+	Pro eliminaci 2--4sekundového doběhu rychlosti při dobrzdění slouží 50Hz komplementární fúze GPS a podélného přetížení $g_y$. Mezi GPS tiky se rychlost aktualizuje podle vztahu ($1\text{ G} = 9{,}81\text{ m/s}^2 = 35{,}316\text{ km/h/s}$):
+	\begin{equation}
+		v_k = v_{k-1} + (g_y - b_y) \cdot 35{,}316 \cdot \Delta t,
+		\label{eq:fuze}
+	\end{equation}
+	kde $b_y$ je dynamicky odhadovaná odchylka sklonu vozovky (\texttt{dynBiasY}), s pásmem necitlivosti $\pm 0{,}03\text{ G}$ proti vibracím volnoběhu. Při poklesu GPS rychlosti pod 1,8~km/h a nízkém přetížení po dobu minimálně 250~ms aktivuje algoritmus nulování rychlosti (\textbf{ZUPT}). Při příchodu nového GPS vzorku se rychlost koriguje vahou 0,50 (při GPS frekvenci $\ge 3\text{ Hz}$) nebo 0,60.
+	
+	\section{Vyhodnocování sprintů, interpolace a ukládání CSV dat}
+	Zařízení podporuje pět měřicích režimů: \texttt{0-100}, \texttt{0-200}, \texttt{1/8 mi} (201,17~m), \texttt{1/4 mi} (402,34~m) a \texttt{Pruzne} (60--100, 80--120 a 100--200~km/h). Start z místa se automaticky aktivuje při překročení prahu \textbf{2,0~km/h} (s interpolací času startu zpět k 1,0~km/h). Přesný okamžik překročení cílové rychlosti $v_{\text{cíl}}$ mezi vzorky $(t_1, v_1)$ a $(t_2, v_2)$ se počítá lineární interpolací:
+	\begin{equation}
+		t_{\text{cíl}} = t_1 + \frac{v_{\text{cíl}} - v_1}{v_2 - v_1} \cdot (t_2 - t_1).
+		\label{eq:interpolace}
+	\end{equation}
+	Stejný princip se uplatňuje pro určení času a cílové rychlosti (\emph{trap speed}) na 1/8 a 1/4 míle ze součtu vzdáleností pomocí \texttt{TinyGPSPlus::distanceBetween()}.
+	
+	Na MicroSD kartu se ukládají dva typy souborů:
+	\begin{itemize}
+		\item \texttt{/jizda\_XXX.csv} -- 1Hz záznam trasy oddělený čárkami (9 sloupců: \texttt{cas\_ms}, \texttt{lat}, \texttt{lon}, \texttt{speed}, \texttt{peak\_g}, \texttt{peak\_gx}, \texttt{peak\_gy}, \texttt{gz}, \texttt{alt}); webová aplikace zachovává zpětnou kompatibilitu se staršími 8sloupcovými soubory bez nadmořské výšky.
+		\item \texttt{/vysledky.csv} -- souhrn všech dokončených sprintů oddělený \textbf{středníky} s \textbf{desetinnou čárkou} pro přímé otevření po sloupcích v českém prostředí Microsoft Excelu.
+	\end{itemize}
+	
+	\section{Webové rozhraní, REST API, mapa, výškový profil a hranice obcí}
+	Mikrokontrolér běží v duálním Wi-Fi režimu (\texttt{WIFI\_AP\_STA}) se zakázaným uspáváním (\texttt{WiFi.setSleep(false)}), čímž vytváří vlastní síť \texttt{RaceBox\_AP} (\texttt{192.168.4.1}) a současně se může připojit k mobilnímu hotspotu nebo domácí Wi-Fi pro načítání mapových podkladů. Přehled implementovaných endpointů uvádí tabulka~\ref{tab:api}.
+	
+	\begin{table}[h]
+		\caption{Přehled implementovaných endpointů lokálního REST API a SSE.}
+		\label{tab:api}
+		\centering
+		\begin{tabular}{lll}
+			\toprule
+			\textbf{Metoda} & \textbf{Endpoint} & \textbf{Funkce} \\
+			\midrule
+			GET & \texttt{/} & Živý dashboard s rychloměrem, časy a G-meterem \\
+			GET & \texttt{/map} & Interaktivní mapa, výškový profil a hranice obcí \\
+			SSE & \texttt{/events} & Server-Sent Events stream telemetrie v 10~Hz \\
+			GET & \texttt{/api/telemetry} & Jednorázový JSON snímek aktuální telemetrie \\
+			POST & \texttt{/api/calibrate} & Kalibrace (vynulování) akcelerometru MPU-6050 \\
+			POST & \texttt{/api/reset-peak} & Vynulování špičkových hodnot přetížení \\
+			POST & \texttt{/api/record/toggle} & Spuštění nebo zastavení záznamu trasy na SD \\
+			GET & \texttt{/api/results} & Stažení souboru \texttt{/vysledky.csv} pro Excel \\
+			GET & \texttt{/api/runs} & Seznam CSV tras na SD včetně \texttt{MAPY\_API\_KEY} \\
+			GET & \texttt{/api/run?file=...} & Načtení trasy (z PSRAM cache) / stažení \\
+			POST & \texttt{/api/delete?file=...} & Smazání trasy z SD a zneplatnění cache \\
+			POST & \texttt{/api/demo} & Vygenerování 10bodové ukázkové trasy s kopcem \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	Na stránce \texttt{/map} proběhla řada optimalizací pro plynulé vykreslování dlouhých jízd (přes 2\,000 bodů):
+	\begin{itemize}
+		\item \textbf{Leaflet na \texttt{<canvas>} a slučování úseků:} Volba \texttt{\{ preferCanvas: true \}} nahrazuje tisíce pomalých SVG elementů jediným plátnem a sousední segmenty stejné barvy přetížení ($< 0{,}35$~G zelená, $0{,}35\text{--}0{,}65$~G oranžová, $\ge 0{,}65$~G červená) jsou sloučeny do jedné polyčáry. Namísto tisíců individuálních popupů hledá nejbližší bod jediný \texttt{click} handler.
+		\item \textbf{Klientská cache a rušení požadavků:} Stažené trasy se ukládají do JS objektu \texttt{Map} (opakované přepnutí je okamžité) a rozpracované \texttt{fetch()} dotazy se při přepnutí jízdy nebo návratu na \texttt{/} ruší pomocí \texttt{AbortController}.
+		\item \textbf{Výškový profil:} Z 9. sloupce CSV (\texttt{alt}) se počítá 5bodový klouzavý průměr a s prahovou hysterezí 3,5~m (potlačení svislého šumu GPS) se sčítají nastoupané i naklesané metry a kreslí profil na \texttt{<canvas>}. Bez internetu se trasa sama přepne na offline plátno \texttt{<canvas>}.
+		\item \textbf{Hranice obcí a procenta trasy:} Tlačítko \emph{Hranice obcí} odešle ohraničující obdélník trasy na OpenStreetMap Overpass API (\texttt{admin\_level=8}), v JavaScriptu složí vnější a vnitřní polygony obcí a algoritmem \textbf{Ray Casting} (\emph{Point-in-Polygon}) vyhodnotí pro střed každého úseku trasy příslušnost k obci a procentuální podíl z celkové vzdálenosti.
+	\end{itemize}
+	
+	%% 4. Výsledky řešení, výstupy, uživatelský manuál
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\chapter{Výsledky řešení, výstupy a uživatelský manuál}
+	\label{chap:vysledky}
+	
+	\section{Testování a prokázání funkčnosti}
+	Zařízení prošlo laboratorním oživením jednotlivých sběrnic (I2C, SPI, UART2), ověřením alokace PSRAM a rychlosti SD karty, testem kompilace knihoven po přechodu na \texttt{ESP32Async} a kontrolou mapování všech tří os MPU-6050 v hotové 3D krabičce. Reálné jízdní testy ověřily záznam tras přesahujících 2\,000 bodů, výrazné potlačení špiček z nerovností po nasazení filtru a znatelné zrychlení odezvy \texttt{/map} po přechodu na FreeRTOS, \texttt{ESPAsyncWebServer} a Canvas.
+	
+	Během reálného testování v provozu na trase v okolí Opavy a Ostravy (délka 41,40~km, maximální rychlost 93,0~km/h) byla ověřena přesnost výškového profilu (nadmořská výška v rozmezí 228--359~m~n.~m., celkové stoupání +283~m a klesání $-$197~m po vyhlazení 5bodovým klouzavým průměrem s hysterezí 3,5~m). Funkce analýzy hranic obcí z OpenStreetMap Overpass API správně vykreslila katastrální polygony a spočítala procentuální podíl ujeté vzdálenosti v jednotlivých obcích (největší podíl připadl na Opavu -- 39,9~\%, dále Slavkov -- 12,5~\%, Hrabyni -- 9,8~\% a Velkou Polom -- 9,6~\%). Zároveň se během jízdy ukázal praktický význam přesné kalibrace a pevného uložení krabičky: při počátečním náklonu senzoru v Opavě vykázal akcelerometr zvýšené hodnoty přetížení, zatímco po správném usazení a rekalibraci již barevná klasifikace manévrů odpovídala reálnému průběhu jízdy.
+	
+	% TODO: Doplnit konkrétní údaje z INFO obrazovky / Serial Monitoru:
+	% PSRAM OK, SPI frekvence (16 / 8 MHz), skutečná frekvence GPS (5,0 Hz @ 38400 nebo fallback 1,0 Hz @ 9600).
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.55\textwidth]{image/menu.png}
+		\caption{Hlavní webový dashboard (\texttt{/}) s živým rychloměrem, posledními výsledky a G-meterem.}
+		\label{fig:dashboard}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.95\textwidth]{image/hraniceObci.png}
+		\caption{Vizualizace testovací trasy na podkladech Mapy.com s barevným rozlišením přetížení a vykreslenými hranicemi obcí.}
+		\label{fig:mapa_hranice}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.95\textwidth]{image/stoupani-klesani.png}
+		\caption{Statistiky testovací jízdy (41,40~km) a vyhlazený výškový profil trasy.}
+		\label{fig:vyskovy_profil}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.95\textwidth]{image/Procentaobci.png}
+		\caption{Procentuální rozpad projetých obcí a měst vyhodnocený algoritmem Ray Casting z dat OpenStreetMap Overpass API.}
+		\label{fig:projete_obce}
+	\end{figure}
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.95\textwidth]{image/vysledky-csv.png}
+		\caption{Export naměřených výsledků sprintů (\texttt{vysledky.csv}) otevřený přímo v českém prostředí Microsoft Excelu.}
+		\label{fig:vysledky_excel}
+	\end{figure}
+	
+	\section{Stručný uživatelský manuál}
+	\begin{enumerate}
+		\item \textbf{Napájení a spuštění:} Připojte zařízení k napájení 5~V přes USB-C a upevněte krabičku na rovné místo s výhledem GPS antény vzhůru. Po spuštění proběhne automatická kalibrace G-senzoru (nehýbat se zařízením).
+		\item \textbf{Ovládání tlačítky:}
+		\begin{itemize}
+			\item \textbf{Levé (\texttt{Enter}, GPIO~4):} krátký stisk zavře rolující výsledky / resetuje měření / znovu spustí poslední titulky; dlouhý stisk (1,2~s) provede novou kalibraci G-senzoru.
+			\item \textbf{Prostřední (\texttt{Režim}, GPIO~5):} krátký stisk přepíná režimy (\texttt{0-100}, \texttt{0-200}, \texttt{1/8 mi}, \texttt{1/4 mi}, \texttt{Pruzne}); dlouhý stisk přepíná mezi jízdní obrazovkou a obrazovkou \texttt{INFO} (satelity, Hz, stav SD, PSRAM, SPI, osy G, výška, IP adresa).
+			\item \textbf{Pravé (\texttt{REC}, GPIO~6):} krátký stisk spustí nebo zastaví záznam trasy na MicroSD kartu (vpravo nahoře svítí \texttt{REC}).
+		\end{itemize}
+		\item \textbf{Připojení k webu:} Připojte mobil nebo notebook k Wi-Fi \texttt{RaceBox\_AP} (adresa \texttt{http://192.168.4.1}) nebo použijte IP adresu z \texttt{INFO} obrazovky při připojení přes mobilní hotspot (pro zobrazení dlaždic Mapy.com a hranic obcí je nutný přístup k internetu).
+	\end{enumerate}
+	
+	\section{Splněné a nesplněné cíle}
+	\begin{itemize}
+		\item \textbf{Splněné cíle:} Funkční autonomní telemetrie na ESP32-S3 s OLED displejem a třemi tlačítky; měření všech hlavních sprintových disciplín s lineární interpolací a 50Hz fúzí rychlosti; stabilní neblokující záznam tras s nadmořskou výškou i export výsledků do Excelu; responzivní dvoujádrový webový server se SSE, živým G-meterem, rychlou Canvas mapou, výškovým profilem, offline režimem i vyhodnocením hranic obcí.
+		\item \textbf{Omezení a nesplněné ambice:} Starší modul NEO-6M má oproti moderním multi-GNSS přijímačům delší studený start a horší svislou přesnost (cca $\pm 10\text{--}15\text{ m}$), což vyžaduje softwarové vyhlazení výškového profilu. Přesné měření spotřeby paliva nebylo v rámci této práce realizováno, protože vyžaduje napojení na sběrnici vozidla (OBD-II / CAN-Bus).
+	\end{itemize}
+	
+	%% Závěr (povinný, nečíslovaný)
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\chapter*{Závěr}
+	\addcontentsline{toc}{chapter}{Závěr}
+	
+	V rámci závěrečné práce byl navržen, hardwarově sestaven a softwarově zprovozněn přenosný telemetrický systém založený na platformě ESP32-S3 N16R8. Všechny hlavní vytyčené cíle se podařilo splnit -- zařízení dokáže měřit akceleraci i pružné zrychlení vozidla, zaznamenávat trasu s přetížením a nadmořskou výškou na MicroSD kartu, zobrazovat výsledky přímo na OLED displeji i ve vlastním asynchronním webovém rozhraní a exportovat data v otevřených CSV formátech.
+	
+	Oproti základnímu prototypu byla aplikace v průběhu vývoje výrazně optimalizována pomocí dvoujádrového FreeRTOS, vyrovnávací paměti v PSRAM, binární UBX konfigurace GPS modulu, 50Hz komplementární fúze rychlosti a akcelerovaného vykreslování mapy na \texttt{<canvas>}. V praxi lze systém použít nejen k měření dynamiky osobních vozidel, ale také k analýze jízdního stylu či jako základ pro další projekty z oblasti telemetrie a IoT.
+	
+	Mezi hlavní možnosti budoucího rozvoje patří náhrada přijímače NEO-6M za modernější multi-GNSS modul (např. u-blox M8N nebo M10 s nativní obnovovací frekvencí 10--25~Hz), doplnění rozhraní \textbf{OBD-II / CAN-Bus} pro čtení otáček motoru a reálné spotřeby paliva a rozšíření webové stránky \texttt{/map} o synchronizované grafy rychlosti a přetížení v čase. Celý projekt včetně dokumentace, zapojení a konfigurace je zveřejněn v repozitáři GitHub: \url{https://github.com/AdamBohm/rocnikovy-projekt}.
+	
+	%% Seznam použitých informačních zdrojů
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\begin{thebibliography}{99}
+		\bibitem{adafruit} ADAFRUIT INDUSTRIES. \textit{Adafruit MPU6050 \& SSD1306 Arduino Libraries} [online]. [cit. 2026-12-29]. Dostupné z: \url{https://github.com/adafruit}
+		\bibitem{leaflet} AGAFONKIN, Volodymyr. \textit{Leaflet -- an open-source JavaScript library for interactive maps} [online]. [cit. 2026-12-29]. Dostupné z: \url{https://leafletjs.com/}
+		\bibitem{esp32async} ESP32ASYNC. \textit{ESPAsyncWebServer \& AsyncTCP for Arduino-ESP32} [online]. [cit. 2026-12-29]. Dostupné z: \url{https://github.com/ESP32Async/ESPAsyncWebServer}
+		\bibitem{espressif_esp32s3} ESPRESSIF SYSTEMS. \textit{ESP32-S3 Series Datasheet} [online]. 2024 [cit. 2026-12-29]. Dostupné z: \url{https://www.espressif.com/}
+		\bibitem{tinygps} HART, Mikal. \textit{TinyGPS++ -- A new Arduino library for parsing NMEA data streams} [online]. [cit. 2026-12-29]. Dostupné z: \url{https://github.com/mikalhart/TinyGPSPlus}
+		\bibitem{overpass} OPENSTREETMAP. \textit{Overpass API Documentation} [online]. [cit. 2026-12-29]. Dostupné z: \url{https://wiki.openstreetmap.org/wiki/Overpass_API}
+		\bibitem{platformio} PLATFORMIO. \textit{PlatformIO Documentation} [online]. [cit. 2026-12-29]. Dostupné z: \url{https://docs.platformio.org/}
+		\bibitem{mapy_api} SEZNAM.CZ. \textit{Mapy.com REST API dokumentace} [online]. [cit. 2026-12-29]. Dostupné z: \url{https://developer.mapy.com/}
+		\bibitem{ublox_ubx} U-BLOX. \textit{u-blox 6 Receiver Description Including Protocol Specification} [online]. [cit. 2026-12-29]. Dostupné z: \url{https://www.u-blox.com/}
+	\end{thebibliography}
+	
+	%% Seznamy obrázků a tabulek
+	\listoffigures
+	\listoftables
+	
+\end{document}
